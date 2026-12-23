@@ -5,7 +5,7 @@ import { allowedExercises, checkPlan, LIMITS, type Plan, type PlanContext, type 
 import { isObject, type Days, type Goal } from './answers.ts'
 import type { AgeBand, SizeBand } from './body.ts'
 import { LIGHT_WEEK_SETS, OWN_WEIGHT, prescribe, repeatSessions, schedule, sizeOrder, type PlanType, type SessionKey } from './engine.ts'
-import { checkQuality, QUALITY } from './quality.ts'
+import { cardioChoices, checkQuality, FIRST_TIMER, MIN_CARDIO_MINUTES, QUALITY } from './quality.ts'
 
 // What we ask the AI, and how we check its answer. It designs the sessions of one plan:
 // which exercises, in what order, how many sets and reps, and an approved reason for each.
@@ -40,7 +40,7 @@ You get one person's details and the exercises that suit them. Write each sessio
 
 ## How to choose, most important first
 
-1. Confidence. Prefer exercises that are easy to set up and learn alone. In a gym, prefer machines that guide the movement. Someone who can already do the basics can have one or two free-weight exercises as well.
+1. Confidence. Prefer exercises that are easy to set up and learn alone. Avoid awkward set-ups, such as balancing a dumbbell on the hips with the back on a bench, when a simpler exercise does the same job. In a gym, prefer machines that guide the movement. Someone who can already do the basics can have one or two free-weight exercises as well.
 2. Room to progress. Prefer exercises where weight can be added in small steps.
 3. Balance. Build each strength session around main leg, push and pull exercises. Between Strength A and Strength B, vary the leg, push and pull exercises, so that the week covers the front and back of the thighs, the glutes, chest, shoulders and back.
 4. Goal. Use it to decide between close options. To build muscle, favour room to progress. To lose fat, favour exercises that use several large muscles at once. For general fitness, favour a mix of equipment.
@@ -54,6 +54,8 @@ Code checks these and rejects a plan that breaks any of them.
 - Use only exercises from the person's list, by id. The list is already filtered for their ability, equipment and age.
 - Use an exercise at most once in a session.
 - Strength exercises: ${sets.min} to ${sets.max} sets. More is not needed to progress as a beginner and makes soreness more likely. Week 1 is cut to ${LIGHT_WEEK_SETS} sets automatically, so write the sets for weeks 2 to 4.
+- First-timers: at most ${FIRST_TIMER.maxExercises} exercises a session, with ${FIRST_TIMER.mainSets} sets of every main exercise. They have less to learn and get more practice of each movement. Smaller exercises and core can have 2.
+- Everyone else: ${sets.max} sets of the main exercises, and 2 to ${sets.max} of the rest.
 - Cardio exercises: 1 set, in minutes.
 - Keep the rep, second or minute range inside the range shown for that exercise.
 - Every strength session needs a main leg exercise, a push and a pull, when the list has them. Calf raises, side leg lifts and hip abduction do not count as main leg exercises.
@@ -132,8 +134,12 @@ export function userPrompt(input: PlanInput): string {
   const kinds = schedule(type, days)
   const cardio = kinds.filter(k => k === 'C').length
   const strength = kinds.length - cardio
-  const range = type === 'short' ? '3 to 4' : `4 to ${exercises.max}`
+  const range = type === 'short' ? '3 to 4' : `4 to ${input.level === 1 ? FIRST_TIMER.maxExercises : exercises.max}`
   const allowed = allowedExercises(contextOf(input)).filter(e => cardio > 0 || e.pattern !== 'cardio')
+
+  const cardioText = cardioChoices(allowed) > 1 && type !== 'short'
+    ? `2 different cardio exercises, ${MIN_CARDIO_MINUTES} to 30 minutes in total, then 1 core exercise`
+    : '1 cardio exercise, then 2 core exercises'
 
   return `<person>
 Goal: ${GOAL_TEXT[input.goal]}
@@ -147,7 +153,7 @@ Size: ${SIZE_TEXT[input.size]}
 Plan: ${TYPE_TEXT[type]}, ${days} visits a week for ${LIMITS.weeks} weeks
 Length: ${minutes.min} to ${minutes.max[type]} minutes a visit
 - strengthA and strengthB: ${range} exercises each. ${strength} strength ${strength === 1 ? 'visit' : 'visits'} a week, taking turns, so ${strength === 1 ? 'each is done every other week' : strength === 3 ? 'one of them is done twice in a week' : 'each is done once a week'}.${
-    cardio ? `\n- cardio: 3 exercises, steady cardio then core. ${cardio === 1 ? 'Once' : 'Twice'} a week.` : ''
+    cardio ? `\n- cardio: ${cardioText}. ${cardio === 1 ? 'Once' : 'Twice'} a week.` : ''
   }
 </sessions>
 

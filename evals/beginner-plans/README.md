@@ -36,3 +36,15 @@ One run each, chosen by Bharath instead of starting with all 20. Too few to deci
 | heavier-gym | Yes | 4.1 s | $0.038 |
 
 To look at next: less cardio than the standard plan for fat loss, 6 exercises a session for a first-timer, and a hip thrust (awkward to set up alone) where the prompt asks for confidence first.
+
+## Second look: the same 3, after fixes, 23 Dec 2026
+
+Changes: first-timers get at most 5 exercises with 3 sets of each main one (Bharath's call), cardio visits have at least 20 minutes of cardio, and the prompt warns against awkward set-ups.
+
+| Profile | Passed first time | Time | Cost |
+|---|---|---|---|
+| nervous-first | Yes | 7.7 s | $0.038 |
+| home-basics | Yes | 10.2 s | $0.044 |
+| heavier-gym | Yes | 10.5 s | $0.051 |
+
+All three weak spots are fixed. Side effects: home sessions grew from 45 to 50 minutes, and the AI plans are now close to the standard ones. We tuned on these 3 profiles, so they can't prove the prompt works for others.

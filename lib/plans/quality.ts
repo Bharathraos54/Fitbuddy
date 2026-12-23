@@ -12,6 +12,12 @@ export const QUALITY = {
   weeklySets: { legs: 21, push: 12, pull: 12, core: 15, arms: 9 },
 } as const
 
+/** First-timers do fewer exercises, with more practice of each. Decided with Bharath, 23 Dec 2026. */
+export const FIRST_TIMER = { maxExercises: 5, mainSets: 3 } as const
+/** The least cardio in a cardio session, when there are two machines to split it between. */
+export const MIN_CARDIO_MINUTES = 20
+export const cardioChoices = (list: Exercise[]) => list.filter(e => e.pattern === 'cardio').length
+
 export type Group = keyof typeof QUALITY.weeklySets
 export function groupOf(e: Exercise): Group | 'cardio' {
   if (e.pattern === 'push' || e.pattern === 'overhead_push') return 'push'
@@ -42,6 +48,16 @@ export function checkQuality(plan: Plan, ctx: PlanContext, type: PlanType, suppo
       })
       core ||= chosen.some(e => e.pattern === 'core')
 
+      if (ctx.level === 1 && !ctx.restrictions.gentle) {
+        if (chosen.length > FIRST_TIMER.maxExercises) fail(`A first-timer does at most ${FIRST_TIMER.maxExercises} exercises`)
+        // Week 1 is lighter for everyone.
+        const short = w > 0 && session.exercises.find((x, i) => groupOf(chosen[i]) !== 'cardio' && isMain(chosen[i]) && x.sets < FIRST_TIMER.mainSets)
+        if (short) fail(`${getExercise(short.exerciseId)?.name} needs ${FIRST_TIMER.mainSets} sets, because this is a first-timer`)
+      }
+      if (isCardio && type !== 'short' && cardioChoices(allowed) > 1) {
+        const total = session.exercises.reduce((sum, x, i) => sum + (groupOf(chosen[i]) === 'cardio' ? x.target.min : 0), 0)
+        if (total < MIN_CARDIO_MINUTES) fail(`Needs at least ${MIN_CARDIO_MINUTES} minutes of cardio in total`)
+      }
       if (!isCardio) {
         for (const group of ['legs', 'push', 'pull'] as const) {
           const covered = chosen.some(e => groupOf(e) === group && (group !== 'legs' || isMain(e)))

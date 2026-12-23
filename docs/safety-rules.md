@@ -66,6 +66,8 @@ An AI plan must pass the checks in section 2, plus these (`lib/plans/quality.ts`
 - Bigger exercises first, then smaller ones, then core.
 - 20 to 50 minutes a visit, or 20 to 35 for the short plan.
 - Weekly sets: at most 21 for legs, 12 each for push and pull, 15 for core, 9 for arms. No limit is below what our standard plans already reach.
+- First-timers: at most 5 exercises, with 3 sets of every main exercise from week 2.
+- A cardio visit has at least 20 minutes of cardio in total, when there are two or more ways to do it.
 - Each reason is true of its exercise. For example, "the machine guides the movement" is only allowed for guided machines.
 
 If a plan breaks a rule, the AI gets the exact problems and one more try. If that fails, or it takes over 25 seconds in total, or the daily cap is reached (5 per person, 100 for signed-out visitors, 300 overall), the person gets the standard plan. One retry counts as the same use.

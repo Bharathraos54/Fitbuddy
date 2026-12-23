@@ -34,8 +34,8 @@ const ids = process.argv.slice(2)
 const profiles = PROFILES.filter(p => ids.includes(p.id))
 if (ids.length === 0 || profiles.length !== ids.length) throw new Error('Name the profiles to run, by id.')
 
-const results = []
-for (const { id, who, input } of profiles) {
+// Side by side, to save time. Output is printed in order at the end.
+const results = await Promise.all(profiles.map(async ({ id, who, input }) => {
   const answers: Answer[] = []
   const start = Date.now()
   let error = ''
@@ -59,8 +59,10 @@ for (const { id, who, input } of profiles) {
   const cost = answers.reduce((sum, a) => sum + (a.input * PRICE.input + a.output * PRICE.output) / 1e6, 0)
   const ctx = { place: input.place, level: input.level, daysPerWeek: input.days, restrictions: NO_LIMITS }
   const standard = buildPlan(input.type, ctx, input.size === 'higher')!
-  results.push({ id, seconds, cost, error, answers, plan, standard })
+  return { id, who, seconds, cost, error, answers, plan, standard }
+}))
 
+for (const { id, who, seconds, cost, error, answers, plan, standard } of results) {
   console.log(`\n=== ${id}: ${who}`)
   console.log(`${plan ? 'PASSED' : 'FELL BACK'}, ${answers.length} answers, ${seconds.toFixed(1)} s, $${cost.toFixed(3)} ${error}`)
   for (const a of answers) console.log(`  ${a.input} tokens in, ${a.output} out, ${a.stop}. ${a.problems.join(' ')}`)
