@@ -27,10 +27,13 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl
 
-  // Redirect unauthenticated users to /login
-  if (!user && !pathname.startsWith('/login') && !pathname.startsWith('/auth')) {
+  // Signed-out visitors can build a plan before they make an account
+  const isPublic = ['/login', '/auth', '/onboarding', '/api/generate-plan'].some(
+    path => pathname === path || pathname.startsWith(`${path}/`)
+  )
+  if (!user && !isPublic) {
     const url = request.nextUrl.clone()
-    url.pathname = '/login'
+    url.pathname = pathname === '/' ? '/onboarding' : '/login'
     return NextResponse.redirect(url)
   }
 

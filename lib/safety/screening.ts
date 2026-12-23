@@ -95,7 +95,10 @@ export function screen(answers: ScreeningAnswers): ScreeningResult {
     flags.has('injury_or_pain') &&
     areas.some(a => a === 'other' || !INJURY_AREAS.includes(a))
 
-  const needsClearance = unknownArea || NEEDS_CLEARANCE.some(f => flags.has(f))
+  // Pain in many places is beyond what leaving out exercises can handle.
+  const manyAreas = flags.has('injury_or_pain') && new Set(areas).size >= 3
+
+  const needsClearance = unknownArea || manyAreas || NEEDS_CLEARANCE.some(f => flags.has(f))
   if (needsClearance && answers.clearedByProfessional !== true) {
     return {
       outcome: 'see_professional_first',

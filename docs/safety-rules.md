@@ -10,7 +10,7 @@
 | Skipped or unclear answers | Asked again. Silence never counts as healthy |
 | Heart condition or chest pain; dizziness or fainting; told to exercise only under supervision; recent surgery; pregnant or recently given birth | No plan until they confirm a professional has said yes, then a gentle plan |
 | Injury or pain in the knee, back, shoulder or wrist | Gentle plan without exercises that load that area |
-| Injury or pain somewhere else | Professional first: we can't tell what is safe |
+| Injury or pain somewhere else, or in 3 or more areas | Professional first: we can't tell what is safe |
 | High blood pressure | Gentle plan, no long static holds, advice to see a GP |
 | Diabetes, or another condition such as thyroid or PCOS | Normal plan, with advice to check first |
 
@@ -29,14 +29,50 @@ This is stricter than the prototype, which offered a gentle plan straight away f
 
 A plan that fails any check is thrown away and replaced with a fallback. It is never patched up.
 
-## 3. To settle in later milestones
+## 3. Health data (decided 23 Dec 2026)
 
-- **M2: health answers are sensitive personal data.** Decide what we store, why and for how long before saving any of it. M1 stores none.
-- **M2: several restrictions together** can leave too few exercises. In that case, send the person to a professional instead of forcing a plan.
+- **We ask for consent first.** The questions stay hidden until the person agrees. Taking consent back clears the answers.
+- **Answers are used once, then discarded.** They go to our server to work out the limits. They are never saved or logged.
+- **We save only the limits** (gentle plan, body areas to avoid, no lying flat, no static holds) and the consent and screening dates, in their own table, `health_limits`. Limits still hint at health, so treat them as sensitive.
+- **Nothing about health goes to the AI.** Anyone who ticks a health question gets a plan built only from rules.
+- **Before saving**, the plan and its limits stay on the person's own device for up to a day.
+- **Deleting the account deletes the limits.** There is no delete button in the app yet. Add one before real testers.
+
+## 4. Age, height and weight
+
+Age is required. Height and weight are optional. They are saved in the profile, covered by the same consent, and never sent to the AI.
+
+| What we see | What changes |
+|---|---|
+| Under 18 | No plan |
+| 65 or over | First-timer exercises only, plus advice to see a GP first if they have not exercised for some time |
+| BMI 27.5 or more | Exercises that support the body come first (machines, seated, floor). Step-ups, planks, push-ups and treadmill walking come last |
+| BMI under 18.5 | No fat-loss plan. Strength instead, plus advice on when to see a GP |
+
+- 27.5 is the NHS obesity threshold for Asian, Black and Middle Eastern backgrounds (30 for most others). We use it for everyone because it only makes plans easier, and we don't ask about ethnicity.
+- **They do not change starting weights.** What someone can do is a better guide than their size, so weights start light for everyone.
+- Anyone these rules affect gets a rules-only plan. We never show a BMI number or label.
+
+## 5. What the AI may do
+
+It picks one library exercise per slot, and nothing else. Sets, reps, weights, schedule and all wording come from rules and our own library. One wrong choice throws its whole answer away and the template plan is used. The same happens if it fails, takes over 15 seconds, or the daily cap is reached (5 per person, 100 for signed-out visitors, 300 overall).
+
+## 6. For the trainer or health professional to check
+
+- The time limits in the questions: dizziness in the last 12 months, surgery or birth in the last 6 months. The surgery and birth limits are our own guess.
+- **No first-timer pulling exercise for home.** Those plans use a biceps curl instead. Someone at home with a shoulder limit also gets no pushing exercise.
+- The age and BMI rules above, especially which exercises count as supporting the body.
+- Which cardio machines suit a knee injury. The library currently allows all of them.
+
+## 7. Later
+
 - **M4: small dumbbells.** ACSM suggests raising weight by 2 to 10%, but 4 kg to 6 kg is 50%. For light weights, add reps first and use the smallest step available.
 
 ## Sources
 
+- [NHS: exercise for older adults](https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-older-adults/): applies from 65; when to see a GP first
+- [NHS: obesity](https://www.nhs.uk/conditions/obesity/): BMI thresholds. The 18.5 underweight threshold is the standard WHO one, which the NHS page does not state
+- [NHS: underweight adults](https://www.nhs.uk/live-well/healthy-weight/managing-your-weight/advice-for-underweight-adults/): when to see a GP; strength training can help
 - [PAR-Q+ 2025](https://eparmedx.com/wp-content/uploads/2025/01/PARQPlus2025Fillable.pdf): the general health questions, and advice to talk to a professional first in pregnancy
 - [NHS: exercise in pregnancy](https://www.nhs.uk/pregnancy/keeping-well/exercise/): avoid lying flat for more than a few minutes in later pregnancy
 - [NHS: activity guidelines](https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/): strength work on at least 2 days a week; see a GP first if you have conditions or concerns

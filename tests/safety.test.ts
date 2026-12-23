@@ -209,3 +209,9 @@ test('gentle plans have tighter limits', () => {
   threeSets.weeks[0].sessions[0].exercises[0].sets = 3
   assert.equal(checkPlan(threeSets, gentle).ok, false)
 })
+
+test('pain in three or more areas needs a professional first', () => {
+  const areas = ['knee', 'shoulder', 'wrist'] as const
+  assert.equal(screen(flagged('injury_or_pain', { injuryAreas: [...areas] })).outcome, 'see_professional_first')
+  assert.equal(screen(flagged('injury_or_pain', { injuryAreas: areas.slice(0, 2) })).outcome, 'ok')
+})

@@ -1,6 +1,6 @@
 # FitBuddy
 
-Mobile-first workout, diet and goals tracker for gym beginners, with an AI-generated starter plan.
+Mobile-first workout, diet and goals tracker for gym beginners, with a personal 4-week starter plan.
 
 **Stack:** Next.js (App Router) · TypeScript · Tailwind · Supabase (Postgres + Auth) · Claude API · Recharts
 
@@ -8,9 +8,9 @@ Mobile-first workout, diet and goals tracker for gym beginners, with an AI-gener
 
 1. Install Node.js 20+.
 2. Install dependencies: `npm ci`
-3. Create a Supabase project and run `supabase/schema.sql` in its SQL editor (skip if reusing an existing project).
-4. Copy `.env.example` to `.env.local` and fill in your Supabase URL, anon key and Anthropic API key.
-   Set `MOCK_AI=true` to skip the Claude call during local development.
+3. Create a Supabase project and run `supabase/schema.sql`, then the files in `supabase/migrations/` in order, in its SQL editor.
+4. Copy `.env.example` to `.env.local` and fill in your Supabase URL and anon key. The Anthropic key is optional.
+   Plans come from fixed rules. Set `AI_PLANS=on` to let Claude pick the exercises (costs about 3 cents a plan).
 5. Start the dev server: `npm run dev`, then open http://localhost:3000.
 
 ## Scripts

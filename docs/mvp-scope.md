@@ -76,6 +76,7 @@ Everything that doesn't serve that job is out.
     - **Some sessions done, goal missed:** encourage, and credit the work done.
     - **Well behind:** a nudge, then ask whether the plan needs readjusting (fewer days, shorter sessions) and let them commit to a new one.
     - Never guilt the user: missed weeks leading to guilt is one of the frictions in the discovery doc.
+    - The proposed AI weekly coach would build on this. It waits until after the MVP: see [architecture](architecture.md).
 
 ### Out of MVP
 
@@ -124,6 +125,7 @@ Each milestone ships as its own PR and Vercel preview.
    - Load the data and drawings into Supabase. Never commit them: the repo is public and the licence bans republishing.
    - Don't rely on RepDB's safety tags. The safety screen uses our own rules.
 4. **Video: a "Watch a video" button with a hand-picked YouTube video** for each of our ~40 exercises, in YouTube's own player. Pick YouTube Shorts of a minute or less; use a longer video only when no suitable Short exists. Never charge for the video, block its ads or run our own around it. If a video is missing or removed, the drawings and steps still work.
+5. **AI plan picks: off for the first testers** (23 Dec 2026). Plans come from the rules alone. In a real test, AI picks were nearly the same as the standard ones, and added about 3 seconds and 3 cents a plan. This overrides the AI parts of P0 item 2. The code stays, so it can be switched on later ([architecture](architecture.md)).
 
 ## Changing the scope
 

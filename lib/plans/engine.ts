@@ -1,0 +1,282 @@
+import { EXERCISES, getExercise } from '../exercises/library.ts'
+import type { Exercise, Pattern } from '../exercises/types.ts'
+import {
+  allowedExercises,
+  checkPlan,
+  LIMITS,
+  type Plan,
+  type PlanContext,
+  type PlannedExercise,
+  type PlannedSession,
+} from '../safety/plan-rules.ts'
+import type { Days, Goal } from './answers.ts'
+import type { BodyEffects } from './body.ts'
+
+// Builds plans from rules. The AI may only choose which library exercise fills a
+// slot (see ai.ts); sets, targets, weights and the schedule always come from here.
+
+export const PLAN_TYPES = ['full', 'cardio', 'short'] as const
+export type PlanType = (typeof PLAN_TYPES)[number]
+
+export const PLAN_TEXT: Record<PlanType, { title: string; summary: string; goodIf: string; tradeOff: string }> = {
+  full: {
+    title: 'Full body',
+    summary: 'Every strength session works your legs, upper body and core.',
+    goodIf: 'you want the most strength practice.',
+    tradeOff: 'less cardio.',
+  },
+  cardio: {
+    title: 'Strength + cardio',
+    summary: 'A mix of full-body strength sessions and steady cardio.',
+    goodIf: 'you want to lose fat or improve your stamina.',
+    tradeOff: 'fewer strength sessions, so lifts may go up more slowly.',
+  },
+  short: {
+    title: 'Short sessions',
+    summary: 'Fewer exercises each visit, covering your whole body over the week.',
+    goodIf: 'you are pressed for time or want a gentler start.',
+    tradeOff: 'fewer exercises each visit.',
+  },
+}
+
+export const TRAINING_DAYS: Record<Days, string[]> = {
+  2: ['Mon', 'Thu'],
+  3: ['Mon', 'Wed', 'Fri'],
+  4: ['Mon', 'Wed', 'Fri', 'Sat'],
+}
+
+// ─── Slots ───────────────────────────────────────────────────
+
+type Slot = {
+  key: string
+  patterns: Pattern[]
+  /** Best first. Used by the template, and whenever the AI is not. */
+  prefer: string[]
+}
+
+const PULL: Slot = {
+  key: 'pull',
+  patterns: ['pull'],
+  prefer: ['seated-cable-row', 'machine-row', 'one-arm-dumbbell-row', 'lat-pulldown', 'rear-delt-fly'],
+}
+const SQUAT: Slot = { key: 'legs', patterns: ['squat'], prefer: ['leg-press', 'goblet-squat', 'bodyweight-squat'] }
+const PUSH: Slot = {
+  key: 'push',
+  patterns: ['push'],
+  prefer: ['machine-chest-press', 'dumbbell-floor-press', 'incline-push-up', 'wall-push-up'],
+}
+const LEGS_B: Slot = {
+  key: 'legs',
+  patterns: ['lunge', 'leg_isolation'],
+  prefer: ['step-up', 'reverse-lunge', 'leg-extension', 'hip-abduction-machine', 'side-lying-hip-abduction'],
+}
+const OVERHEAD: Slot = {
+  key: 'shoulders',
+  patterns: ['overhead_push'],
+  prefer: ['machine-shoulder-press', 'seated-dumbbell-shoulder-press', 'lateral-raise'],
+}
+const PULL_B: Slot = {
+  key: 'pull',
+  patterns: ['pull'],
+  prefer: ['lat-pulldown', 'one-arm-dumbbell-row', 'machine-row', 'seated-cable-row', 'rear-delt-fly'],
+}
+const HINGE: Slot = {
+  key: 'hips',
+  patterns: ['hinge'],
+  prefer: ['dumbbell-romanian-deadlift', 'glute-bridge', 'bodyweight-good-morning'],
+}
+
+export const STRENGTH_SLOTS = {
+  fullA: [
+    SQUAT,
+    PUSH,
+    PULL,
+    HINGE,
+    { key: 'core', patterns: ['core'], prefer: ['dead-bug', 'incline-plank', 'bird-dog', 'pallof-press'] },
+  ],
+  fullB: [
+    LEGS_B,
+    OVERHEAD,
+    PULL_B,
+    {
+      key: 'hips',
+      patterns: ['hinge', 'leg_isolation'],
+      prefer: ['seated-leg-curl', 'glute-bridge', 'dumbbell-romanian-deadlift', 'calf-raise'],
+    },
+    { key: 'core', patterns: ['core'], prefer: ['plank', 'bird-dog', 'incline-plank', 'dead-bug', 'pallof-press'] },
+  ],
+  shortA: [SQUAT, PUSH, PULL],
+  shortB: [HINGE, OVERHEAD, PULL_B],
+} satisfies Record<string, Slot[]>
+export type StrengthKey = keyof typeof STRENGTH_SLOTS
+export const STRENGTH_KEYS = Object.keys(STRENGTH_SLOTS) as StrengthKey[]
+
+const CARDIO_SLOTS: Slot[] = [
+  { key: 'cardio', patterns: ['cardio'], prefer: ['treadmill-walk', 'brisk-walk', 'stationary-bike', 'elliptical'] },
+  { key: 'cardio2', patterns: ['cardio'], prefer: ['stationary-bike', 'elliptical', 'treadmill-walk'] },
+  { key: 'core', patterns: ['core'], prefer: ['bird-dog', 'dead-bug', 'incline-plank', 'pallof-press'] },
+]
+
+/** What the AI chose: one library id per slot, for each strength session. */
+export type Picks = Record<StrengthKey, Record<string, string>>
+
+export function candidates(slot: Slot, allowed: Exercise[]): Exercise[] {
+  return allowed.filter(e => slot.patterns.includes(e.pattern))
+}
+
+/** You hold up most of your own weight in these, so they come last for heavier people. */
+const OWN_WEIGHT = new Set([
+  'step-up', 'reverse-lunge', 'incline-push-up', 'knee-push-up', 'push-up',
+  'incline-plank', 'plank', 'side-plank', 'assisted-pull-up', 'treadmill-walk',
+])
+
+const rank = (slot: Slot, e: Exercise, supported: boolean) => {
+  const i = slot.prefer.indexOf(e.id)
+  return (i < 0 ? slot.prefer.length : i) + (supported && OWN_WEIGHT.has(e.id) ? 100 : 0)
+}
+
+const LOWER: Pattern[] = ['squat', 'lunge', 'hinge', 'leg_isolation']
+const UPPER: Pattern[] = ['push', 'overhead_push', 'pull', 'arms']
+
+function templateFill(slots: Slot[], suitable: Exercise[], count: number, supported: boolean): Exercise[] {
+  const allowed = supported
+    ? [...suitable.filter(e => !OWN_WEIGHT.has(e.id)), ...suitable.filter(e => OWN_WEIGHT.has(e.id))]
+    : suitable
+  const chosen: Exercise[] = []
+  const unused = (patterns: Pattern[]) =>
+    allowed.find(e => patterns.includes(e.pattern) && !chosen.some(c => c.pattern === e.pattern))
+
+  for (const slot of slots) {
+    const [best] = candidates(slot, allowed)
+      .filter(e => !chosen.includes(e))
+      .sort((a, b) => rank(slot, a, supported) - rank(slot, b, supported))
+    // Some places and restrictions leave a slot empty. Stay with the same half of the body.
+    const region = [LOWER, UPPER].find(r => r.includes(slot.patterns[0]))
+    const pick = best ?? (region && unused(region))
+    if (pick) chosen.push(pick)
+  }
+  while (chosen.length < count) {
+    const next =
+      unused([...LOWER, ...UPPER, 'core']) ??
+      allowed.find(e => e.pattern !== 'cardio' && !chosen.includes(e))
+    if (!next) break
+    chosen.push(next)
+  }
+  return chosen.slice(0, count)
+}
+
+// ─── Plans ───────────────────────────────────────────────────
+
+/** S = strength (alternates A, B), C = cardio. */
+function schedule(type: PlanType, days: number): ('S' | 'C')[] {
+  const strengthFirst: Record<number, string> = { 2: 'SS', 3: 'SSS', 4: 'SSSC' }
+  const mixed: Record<number, string> = { 2: 'SC', 3: 'SCS', 4: 'SCSC' }
+  return [...((type === 'cardio' ? mixed : strengthFirst)[days] ?? '')] as ('S' | 'C')[]
+}
+
+function prescribe(e: Exercise, type: PlanType, gentle: boolean, week: number): PlannedExercise {
+  if (e.measure === 'minutes') {
+    const target = type === 'short' ? { min: 5, max: 10 } : { min: 10, max: 15 }
+    return { exerciseId: e.id, sets: 1, target, startKg: 0 }
+  }
+  return {
+    exerciseId: e.id,
+    // One set fewer in week 1, while everything is new.
+    sets: gentle || week === 0 ? LIMITS.sets.gentleMax : LIMITS.sets.max,
+    target: { ...e.target },
+    startKg: e.load.kind === 'weight' ? e.load.startKg : 0,
+  }
+}
+
+/** Null when there are too few suitable exercises, or a check fails. Callers must not force it. */
+export function buildPlan(type: PlanType, ctx: PlanContext, picks?: Picks, supported = false): Plan | null {
+  const { gentle } = ctx.restrictions
+  const allowed = allowedExercises(ctx)
+  const size = (n: number) => (gentle ? Math.min(n, LIMITS.exercises.gentleMax) : n)
+
+  const strength = (letter: 'A' | 'B'): Exercise[] => {
+    const key: StrengthKey = `${type === 'short' ? 'short' : 'full'}${letter}`
+    const slots = STRENGTH_SLOTS[key]
+    if (!picks) return templateFill(slots, allowed, size(slots.length), supported)
+    return slots.flatMap(slot => {
+      const e = getExercise(picks[key]?.[slot.key] ?? '')
+      return e ? [e] : []
+    })
+  }
+  const sessions = {
+    A: { name: 'Strength A', exercises: strength('A') },
+    B: { name: 'Strength B', exercises: strength('B') },
+    C: { name: 'Cardio and core', exercises: templateFill(CARDIO_SLOTS, allowed, 3, supported) },
+  }
+
+  let strengthCount = 0
+  const plan: Plan = {
+    weeks: Array.from({ length: LIMITS.weeks }, (_, week) => ({
+      sessions: schedule(type, ctx.daysPerWeek).map((kind): PlannedSession => {
+        const session = kind === 'C' ? sessions.C : strengthCount++ % 2 === 0 ? sessions.A : sessions.B
+        return {
+          name: session.name,
+          exercises: session.exercises.map(e => prescribe(e, type, gentle, week)),
+        }
+      }),
+    })),
+  }
+  const checked = checkPlan(plan, ctx, EXERCISES)
+  return checked.ok ? checked.plan : null
+}
+
+export function recommend(goal: Goal, days: Days, gentle: boolean, underweight = false): { type: PlanType; reason: string } {
+  if (gentle) {
+    return {
+      type: 'short',
+      reason: 'You told us about something we should be careful with, so this is our gentlest plan: short sessions, light weights and first-timer exercises.',
+    }
+  }
+  if (underweight && goal === 'fat') {
+    return { type: 'full', reason: 'We suggest building strength first, rather than losing fat. The note under your plan explains why.' }
+  }
+  if (goal === 'fat' && days > 2) {
+    return {
+      type: 'cardio',
+      reason: 'You want to lose fat. Strength work helps you keep your muscle, and cardio uses extra energy and builds stamina.',
+    }
+  }
+  const why: Record<Goal, string> = {
+    muscle: 'You want to build muscle. Working your whole body each visit means every muscle gets practice more than once a week.',
+    fat: 'With 2 days a week, full-body strength sessions make the most of each visit and help you keep your muscle while you lose fat.',
+    fit: 'You want to get fit and strong. Working your whole body each visit builds strength everywhere, with movements that repeat so you learn them.',
+  }
+  return { type: 'full', reason: why[goal] }
+}
+
+export type PlanSource = 'ai' | 'template'
+export type PlanOption = { type: PlanType; source: PlanSource; plan: Plan }
+
+/** The recommended plan first. A gentle plan has no alternatives. Null means no safe plan is possible. */
+export function buildOptions(
+  goal: Goal,
+  ctx: PlanContext,
+  picks?: Picks,
+  body?: BodyEffects
+): { reason: string; options: PlanOption[] } | null {
+  const { gentle } = ctx.restrictions
+  const { type, reason } = recommend(goal, ctx.daysPerWeek as Days, gentle, body?.underweight)
+  const types = gentle ? [type] : [type, ...PLAN_TYPES.filter(t => t !== type && !(body?.underweight && t === 'cardio'))]
+  const options = types.flatMap((t): PlanOption[] => {
+    const fromAi = picks && buildPlan(t, ctx, picks)
+    if (fromAi) return [{ type: t, source: 'ai', plan: fromAi }]
+    const plan = buildPlan(t, ctx, undefined, body?.supported)
+    return plan ? [{ type: t, source: 'template', plan }] : []
+  })
+  return options[0]?.type === type ? { reason, options } : null
+}
+
+/** Rough visit length, warm-up included, to the nearest 5 minutes. */
+export function sessionMinutes(session: PlannedSession): number {
+  const work = session.exercises.reduce((total, item) => {
+    const e = getExercise(item.exerciseId)
+    if (e?.measure === 'minutes') return total + item.target.max + 1
+    return total + 1 + item.sets * (e?.perSide ? 2.7 : 2.2)
+  }, 5)
+  return Math.round(work / 5) * 5
+}

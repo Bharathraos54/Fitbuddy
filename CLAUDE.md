@@ -3,7 +3,7 @@
 ## What this app is
 FitBuddy — a mobile-first web app (installable PWA) for tracking gym workouts, diet,
 and fitness goals. Target users: **gym beginners** who don't know what to do; the
-AI-generated starter plan (onboarding → `/api/generate-plan`) is the core hook.
+rule-based 4-week starter plan (onboarding → `/api/generate-plan`; AI picks are off unless `AI_PLANS=on`) is the core hook.
 
 ## Tech Stack
 - **Framework:** Next.js (App Router) with TypeScript
@@ -18,10 +18,10 @@ AI-generated starter plan (onboarding → `/api/generate-plan`) is the core hook
 ```
 gym-diet-tracker/
 ├── app/                  # Next.js App Router pages
-│   ├── page.tsx          # Dashboard (home)
+│   ├── page.tsx          # Redirects to the plan (home for now)
+│   ├── plan/             # The 4-week plan
 │   ├── workouts/         # Workout routines + sessions
-│   ├── diet/             # Meal logging
-│   ├── goals/            # Goals tracker
+│   ├── diet/, goals/, progress/  # v1 screens, redirected to /plan in next.config.ts
 │   └── api/              # API route handlers
 ├── components/           # Reusable React components
 ├── lib/                  # Supabase client + utilities
@@ -38,9 +38,12 @@ gym-diet-tracker/
 - `meal_logs` — daily food entries
 - `strength_goals` — target weight per exercise
 - `workout_freq_goals` — target days per week
-- `user_profiles` — onboarding answers + `onboarding_completed`
+- `user_profiles` — goal, days, place, start level, age, height, weight + `onboarding_completed`
+- `programs` — the 4-week plan (jsonb, checked by `lib/safety/plan-rules.ts`)
+- `health_limits` — sensitive: what a plan must avoid. Never store or log raw health answers, or send them to the AI
+- `ai_usage` — daily cap on AI plans
 
-Schema and RLS policies live in `supabase/schema.sql`.
+Schema and RLS policies live in `supabase/schema.sql`, then `supabase/migrations/` in order.
 
 ## Coding Conventions
 - Use TypeScript everywhere — no plain `.js` files
