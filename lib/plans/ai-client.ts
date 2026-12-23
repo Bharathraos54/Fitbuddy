@@ -6,7 +6,11 @@ import type { Plan } from '../safety/plan-rules.ts'
 const TIMEOUT_MS = 25_000
 
 /** Server only. Null or a throw both mean "use the standard plan". */
-export async function writeWithClaude(input: PlanInput): Promise<Plan | null> {
+export async function writeWithClaude(
+  input: PlanInput,
+  /** For evals: see each raw answer and what it cost. */
+  onAnswer?: (response: Anthropic.Message) => void
+): Promise<Plan | null> {
   const client = new Anthropic()
   const deadline = Date.now() + TIMEOUT_MS
   const messages: Anthropic.MessageParam[] = [{ role: 'user', content: userPrompt(input) }]
@@ -26,6 +30,7 @@ export async function writeWithClaude(input: PlanInput): Promise<Plan | null> {
       },
       { timeout, maxRetries: 0 }
     )
+    onAnswer?.(response)
     // Covers refusals, cut-off answers and answers that never matched the schema.
     if (response.stop_reason !== 'end_turn') return null
     // Sent back unchanged if we ask again.

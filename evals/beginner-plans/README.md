@@ -24,3 +24,15 @@
 Judge the last one on: would a nervous beginner feel able to do this alone, does it suit the goal, and is it balanced?
 
 20 profiles can show a clear difference, not a small one. Nothing here replaces a trainer's review.
+
+## First look: 3 profiles, 23 Dec 2026
+
+One run each, chosen by Bharath instead of starting with all 20. Too few to decide anything. Raw answers are in `results/`.
+
+| Profile | Passed first time | Time | Cost |
+|---|---|---|---|
+| nervous-first | Yes | 10.8 s | $0.045 |
+| home-basics | Yes | 4.2 s | $0.030 |
+| heavier-gym | Yes | 4.1 s | $0.038 |
+
+To look at next: less cardio than the standard plan for fat loss, 6 exercises a session for a first-timer, and a hip thrust (awkward to set up alone) where the prompt asks for confidence first.
