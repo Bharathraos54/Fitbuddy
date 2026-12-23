@@ -1,30 +1,162 @@
-import type { Exercise, Level, Place } from '../exercises/types.ts'
-import { allowedExercises, type PlanContext } from '../safety/plan-rules.ts'
+import { EXERCISES, getExercise } from '../exercises/library.ts'
+import { REASON_KEYS, REASONS, type ReasonKey } from '../exercises/reasons.ts'
+import type { Exercise, Level, Pattern, Place } from '../exercises/types.ts'
+import { allowedExercises, checkPlan, LIMITS, type Plan, type PlanContext, type Problem } from '../safety/plan-rules.ts'
 import { isObject, type Days, type Goal } from './answers.ts'
-import { candidates, STRENGTH_KEYS, STRENGTH_SLOTS, type Picks, type StrengthKey } from './engine.ts'
+import type { AgeBand, SizeBand } from './body.ts'
+import { LIGHT_WEEK_SETS, OWN_WEIGHT, prescribe, repeatSessions, schedule, sizeOrder, type PlanType, type SessionKey } from './engine.ts'
+import { checkQuality, QUALITY } from './quality.ts'
 
-// What we ask the AI, and how we check its answer. The AI picks one library exercise
-// per slot and nothing else: no numbers, no advice, no free text.
+// What we ask the AI, and how we check its answer. It designs the sessions of one plan:
+// which exercises, in what order, how many sets and reps, and an approved reason for each.
+// It never writes text for people to read, and never sets a weight.
 
-/** Everything the AI is told about a person. Never add health or identity data here. */
-export type PickInput = { goal: Goal; days: Days; place: Place; level: Level }
-export type PickExercises = (input: PickInput) => Promise<Picks | null>
+/** Everything the AI is told about a person. Never add health, identity or exact body data here. */
+export type PlanInput = {
+  goal: Goal
+  days: Days
+  place: Place
+  level: Level
+  type: PlanType
+  age: AgeBand
+  size: SizeBand
+}
+export type WritePlan = (input: PlanInput) => Promise<Plan | null>
 
-type Asked = Record<StrengthKey, Record<string, Exercise[]>>
+const NO_LIMITS = { gentle: false, avoidStress: [], avoidLyingFlat: false, avoidStaticHolds: false }
+/** Safe to assume no limits: createDraft never asks the AI about anyone who has them. */
+const contextOf = ({ place, level, days }: PlanInput): PlanContext => ({
+  place, level, daysPerWeek: days, restrictions: NO_LIMITS,
+})
 
-/** The choices for every slot, or null when a slot has none and only the template can fill the gap. */
-export function askedSlots(ctx: PlanContext): Asked | null {
-  const allowed = allowedExercises(ctx)
-  const asked = {} as Asked
-  for (const key of STRENGTH_KEYS) {
-    asked[key] = {}
-    for (const slot of STRENGTH_SLOTS[key]) {
-      const options = candidates(slot, allowed)
-      if (options.length === 0) return null
-      asked[key][slot.key] = options
-    }
+// ─── The question ────────────────────────────────────────────
+
+const { sets, exercises } = LIMITS
+const { minutes, weeklySets } = QUALITY
+
+export const SYSTEM_PROMPT = `You design gym sessions for beginners who train without a coach. Many feel nervous and don't know what to do. A good plan is one they can follow alone, feel confident doing, and want to repeat next week.
+
+You get one person's details and the exercises that suit them. Write each session you are asked for: the exercises in order, the sets and rep range for each, and the reason you chose it. Our app adds form tips, starting weights and the calendar.
+
+## How to choose, most important first
+
+1. Confidence. Prefer exercises that are easy to set up and learn alone. In a gym, prefer machines that guide the movement. Someone who can already do the basics can have one or two free-weight exercises as well.
+2. Room to progress. Prefer exercises where weight can be added in small steps.
+3. Balance. Build each strength session around main leg, push and pull exercises. Between Strength A and Strength B, vary the leg, push and pull exercises, so that the week covers the front and back of the thighs, the glutes, chest, shoulders and back.
+4. Goal. Use it to decide between close options. To build muscle, favour room to progress. To lose fat, favour exercises that use several large muscles at once. For general fitness, favour a mix of equipment.
+
+Keep the number of different machines and set-ups low enough that a busy gym is not a problem.
+
+## Rules every plan must pass
+
+Code checks these and rejects a plan that breaks any of them.
+
+- Use only exercises from the person's list, by id. The list is already filtered for their ability, equipment and age.
+- Use an exercise at most once in a session.
+- Strength exercises: ${sets.min} to ${sets.max} sets. More is not needed to progress as a beginner and makes soreness more likely. Week 1 is cut to ${LIGHT_WEEK_SETS} sets automatically, so write the sets for weeks 2 to 4.
+- Cardio exercises: 1 set, in minutes.
+- Keep the rep, second or minute range inside the range shown for that exercise.
+- Every strength session needs a main leg exercise, a push and a pull, when the list has them. Calf raises, side leg lifts and hip abduction do not count as main leg exercises.
+- Order: bigger exercises first while the person is fresh, then smaller ones, then core. In a cardio session, cardio comes first.
+- Weekly sets, counting every visit: at most ${weeklySets.legs} for legs, ${weeklySets.push} for push, ${weeklySets.pull} for pull, ${weeklySets.core} for core and ${weeklySets.arms} for arms.
+- Pick a reason that is true of that exercise.
+- If the person needs supportive exercises, use one marked "holds up own body weight" only when nothing else on the list does its job.
+
+To estimate a session: 5 minutes to warm up, then for each exercise 1 minute to set up plus 2.2 minutes a set (2.7 if it is done on each side). Cardio takes its minutes plus 1.
+
+## Reasons
+
+${REASON_KEYS.map(k => `- ${k}: ${REASONS[k].text}`).join('\n')}`
+
+const GOAL_TEXT: Record<Goal, string> = {
+  muscle: 'build muscle',
+  fat: 'lose fat while keeping strength',
+  fit: 'get generally fit and strong',
+}
+const LEVEL_TEXT: Record<Level, string> = {
+  1: 'first-timer',
+  2: 'can do the basics, such as a few knee push-ups',
+  3: 'strong for a beginner',
+}
+const PLACE_TEXT: Record<Place, string> = {
+  large_gym: 'large gym',
+  small_gym: 'small gym',
+  home_dumbbells: 'home, with dumbbells',
+}
+const TYPE_TEXT: Record<PlanType, string> = {
+  full: 'full-body strength',
+  cardio: 'strength and cardio',
+  short: 'short full-body strength sessions',
+}
+const AGE_TEXT: Record<AgeBand, string> = {
+  under_65: 'under 65',
+  '65_plus': '65 or over, so their list has first-timer exercises only',
+}
+const SIZE_TEXT: Record<SizeBand, string> = {
+  lower: 'lower weight for their height, so put building strength first',
+  middle: 'nothing to adjust for',
+  higher: 'higher weight for their height, so they need supportive exercises: machines, seated or on the floor',
+  not_given: 'not given',
+}
+
+const GROUPS: [string, Pattern[]][] = [
+  ['Legs', ['squat', 'lunge', 'hinge', 'leg_isolation']],
+  ['Push', ['push', 'overhead_push']],
+  ['Pull', ['pull']],
+  ['Arms', ['arms']],
+  ['Core', ['core']],
+  ['Cardio', ['cardio']],
+]
+
+function describe(e: Exercise): string {
+  const facts = [
+    e.name,
+    e.equipment,
+    `level ${e.level}`,
+    // For cardio, `feel` is how hard to work, not a muscle.
+    e.pattern !== 'cardio' && `felt in: ${e.feel.toLowerCase()}`,
+    `${e.target.min}-${e.target.max} ${e.measure}${e.perSide ? ' each side' : ''}`,
+    e.load.kind === 'weight' && 'weight can be added',
+    OWN_WEIGHT.has(e.id) && 'holds up own body weight',
+    sizeOrder(e) === 1 && 'smaller exercise',
+  ]
+  return `- ${e.id}: ${facts.filter(Boolean).join('; ')}`
+}
+
+const KEYS = { A: 'strengthA', B: 'strengthB', C: 'cardio' } as const
+const LABELS: Record<SessionKey, string> = { A: 'Strength A', B: 'Strength B', C: 'Cardio and core' }
+const sessionsFor = ({ type, days }: PlanInput): SessionKey[] => (schedule(type, days).includes('C') ? ['A', 'B', 'C'] : ['A', 'B'])
+
+export function userPrompt(input: PlanInput): string {
+  const { type, days } = input
+  const kinds = schedule(type, days)
+  const cardio = kinds.filter(k => k === 'C').length
+  const strength = kinds.length - cardio
+  const range = type === 'short' ? '3 to 4' : `4 to ${exercises.max}`
+  const allowed = allowedExercises(contextOf(input)).filter(e => cardio > 0 || e.pattern !== 'cardio')
+
+  return `<person>
+Goal: ${GOAL_TEXT[input.goal]}
+Ability: ${LEVEL_TEXT[input.level]}
+Trains at: ${PLACE_TEXT[input.place]}
+Age: ${AGE_TEXT[input.age]}
+Size: ${SIZE_TEXT[input.size]}
+</person>
+
+<sessions>
+Plan: ${TYPE_TEXT[type]}, ${days} visits a week for ${LIMITS.weeks} weeks
+Length: ${minutes.min} to ${minutes.max[type]} minutes a visit
+- strengthA and strengthB: ${range} exercises each. ${strength} strength ${strength === 1 ? 'visit' : 'visits'} a week, taking turns, so ${strength === 1 ? 'each is done every other week' : strength === 3 ? 'one of them is done twice in a week' : 'each is done once a week'}.${
+    cardio ? `\n- cardio: 3 exercises, steady cardio then core. ${cardio === 1 ? 'Once' : 'Twice'} a week.` : ''
   }
-  return asked
+</sessions>
+
+<exercises>
+${GROUPS.flatMap(([name, patterns]) => {
+  const inGroup = allowed.filter(e => patterns.includes(e.pattern))
+  return inGroup.length ? [`${name}\n${inGroup.map(describe).join('\n')}`] : []
+}).join('\n\n')}
+</exercises>`
 }
 
 const strictObject = (properties: Record<string, object>) => ({
@@ -34,65 +166,97 @@ const strictObject = (properties: Record<string, object>) => ({
   additionalProperties: false,
 })
 
-export function picksSchema(asked: Asked) {
-  return strictObject(
-    Object.fromEntries(
-      STRENGTH_KEYS.map(key => [
-        key,
-        strictObject(
-          Object.fromEntries(
-            Object.entries(asked[key]).map(([slot, options]) => [
-              slot,
-              { type: 'string', enum: options.map(e => e.id) },
-            ])
-          )
-        ),
-      ])
-    )
-  )
+/**
+ * The same for everyone who needs the same sessions. The API stores schemas apart from
+ * messages, so a list made for one person must not be in here. checkPlan does that job.
+ */
+export function planSchema(input: PlanInput) {
+  const item = strictObject({
+    exerciseId: { type: 'string', enum: EXERCISES.map(e => e.id) },
+    sets: { type: 'integer' },
+    min: { type: 'integer' },
+    max: { type: 'integer' },
+    reason: { type: 'string', enum: REASON_KEYS },
+  })
+  return strictObject(Object.fromEntries(sessionsFor(input).map(k => [KEYS[k], { type: 'array', items: item }])))
 }
 
-export const SYSTEM_PROMPT = `You choose exercises for complete beginners at the gym. You get a person's goal and the exercises that suit them, grouped by slot. Pick one exercise id for each slot.
+// ─── The answer ──────────────────────────────────────────────
 
-- fullA and fullB are the two sessions of one plan, and shortA and shortB are the two sessions of another. The sessions alternate.
-- Use an exercise at most once within a session. Give A and B different pulling exercises when there is a choice.
-- Prefer exercises that are simple to set up and easy to learn, and that suit the goal.`
+export type ReadPlan = { ok: true; plan: Plan } | { ok: false; problems: string[] }
 
-const GOAL_TEXT: Record<Goal, string> = {
-  muscle: 'build muscle',
-  fat: 'lose fat while keeping strength',
-  fit: 'get generally fit and strong',
-}
+type Written = { exercise: Exercise; sets: number; min: number; max: number; reason: ReasonKey }
 
-export function userPrompt({ goal, days }: PickInput, asked: Asked): string {
-  const describe = (e: Exercise) => `${e.id} (${e.name}; ${e.equipment}; level ${e.level} of 3)`
-  const slots = STRENGTH_KEYS.flatMap(key =>
-    Object.entries(asked[key]).map(([slot, options]) => `${key}.${slot}: ${options.map(describe).join(', ')}`)
-  )
-  return `Goal: ${GOAL_TEXT[goal]}\nDays a week: ${days}\n\n${slots.join('\n')}`
-}
-
-/** One wrong choice throws the whole answer away. We never patch it up. */
-export function parsePicks(text: string, ctx: PlanContext): Picks | null {
-  const asked = askedSlots(ctx)
+export function readPlan(text: string, input: PlanInput): ReadPlan {
   let raw: unknown
   try {
     raw = JSON.parse(text)
   } catch {
-    return null
+    return { ok: false, problems: ['The answer was not valid JSON.'] }
   }
-  if (!asked || !isObject(raw)) return null
 
-  const picks = {} as Picks
-  for (const key of STRENGTH_KEYS) {
-    const session = raw[key]
-    if (!isObject(session)) return null
-    picks[key] = {}
-    for (const [slot, options] of Object.entries(asked[key])) {
-      const match = options.find(e => e.id === session[slot])
-      if (!match || Object.values(picks[key]).includes(match.id)) return null
-      picks[key][slot] = match.id
+  const problems: string[] = []
+  const written: Partial<Record<SessionKey, Written[]>> = {}
+  for (const key of sessionsFor(input)) {
+    const items = isObject(raw) ? raw[KEYS[key]] : undefined
+    if (!Array.isArray(items)) {
+      problems.push(`${LABELS[key]}: missing.`)
+      continue
     }
+    written[key] = items.flatMap((item: unknown): Written[] => {
+      const exercise = isObject(item) && typeof item.exerciseId === 'string' ? getExercise(item.exerciseId) : undefined
+      if (!isObject(item) || !exercise) {
+        problems.push(`${LABELS[key]}: uses an exercise that is not on the list.`)
+        return []
+      }
+      // Types are claims until checkPlan has seen them.
+      return [{ exercise, sets: item.sets as number, min: item.min as number, max: item.max as number, reason: item.reason as ReasonKey }]
+    })
+    const hasCardio = written[key].some(w => w.exercise.pattern === 'cardio')
+    const onlyCardioAndCore = written[key].every(w => w.exercise.pattern === 'cardio' || w.exercise.pattern === 'core')
+    if (key === 'C' && !(hasCardio && onlyCardioAndCore)) problems.push(`${LABELS.C}: must have cardio, and only cardio and core.`)
+    if (key !== 'C' && hasCardio) problems.push(`${LABELS[key]}: must not include cardio.`)
+    if (written[key].some(w => w.reason === undefined)) problems.push(`${LABELS[key]}: every exercise needs a reason.`)
   }
-  return picks
+  if (problems.length) return { ok: false, problems: [...new Set(problems)] }
+
+  const ctx = contextOf(input)
+  const plan = repeatSessions(input.type, input.days, (key, week) =>
+    (written[key] ?? []).map(({ exercise, sets, min, max, reason }) => ({
+      // Starting weights stay with our rules.
+      startKg: prescribe(exercise, input.type, false, week).startKg,
+      exerciseId: exercise.id,
+      sets: week === 0 ? Math.min(sets, LIGHT_WEEK_SETS) : sets,
+      target: { min, max },
+      reason,
+    }))
+  )
+  const checked = checkPlan(plan, ctx)
+  if (!checked.ok) return { ok: false, problems: explain(checked.problems, plan) }
+  const quality = checkQuality(checked.plan, ctx, input.type, input.size === 'higher')
+  return quality.length ? { ok: false, problems: explain(quality, plan) } : { ok: true, plan: checked.plan }
+}
+
+/** The same mistake repeats every week, so say it once, by session and exercise. */
+function explain(problems: Problem[], plan: Plan): string[] {
+  return [...new Set(problems.map(({ path, message }) => {
+    const [w, s, i] = [...path.matchAll(/\[(\d+)\]/g)].map(m => Number(m[1]))
+    const session = plan.weeks[w]?.sessions[s]
+    const id = session?.exercises[i]?.exerciseId
+    return `${[session?.name ?? 'Whole week', id].filter(Boolean).join(', ')}: ${message}.`
+  }))]
+}
+
+/** Asks once, and once more with the exact problems. Null means "use the standard plan". */
+export async function writePlan(input: PlanInput, ask: (retry?: string) => Promise<string | null>): Promise<Plan | null> {
+  const first = await ask()
+  if (first === null) return null
+  const read = readPlan(first, input)
+  if (read.ok) return read.plan
+
+  const second = await ask(
+    `Your plan broke these rules:\n${read.problems.map(p => `- ${p}`).join('\n')}\n\nFix them and write the whole plan again. Check the other rules still hold.`
+  )
+  const reread = second === null ? null : readPlan(second, input)
+  return reread?.ok ? reread.plan : null
 }

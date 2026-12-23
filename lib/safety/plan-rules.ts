@@ -1,4 +1,5 @@
 import { EXERCISES } from '../exercises/library.ts'
+import { isReason, REASONS, type ReasonKey } from '../exercises/reasons.ts'
 import type { Exercise, Level, Place } from '../exercises/types.ts'
 import type { Restrictions } from './screening.ts'
 
@@ -19,6 +20,8 @@ export type PlannedExercise = {
   target: { min: number; max: number }
   /** 0 for bodyweight, cardio and assisted machines. Per dumbbell when using two. */
   startKg: number
+  /** Why it was chosen. Only in plans the AI wrote. */
+  reason?: ReasonKey
 }
 export type PlannedSession = { name: string; exercises: PlannedExercise[] }
 export type Plan = { weeks: { sessions: PlannedSession[] }[] }
@@ -127,7 +130,10 @@ export function checkPlan(
         seen.add(exercise.id)
         if (!isAllowed(exercise, ctx)) fail(at, `${exercise.name} is not suitable for this person`)
 
-        const { sets, target, startKg } = item
+        const { sets, target, startKg, reason } = item
+        if (reason !== undefined && !(isReason(reason) && REASONS[reason].fits(exercise))) {
+          fail(at, `That reason is not true of ${exercise.name}`)
+        }
         const mostSets =
           exercise.measure === 'minutes' ? 1 : gentle ? LIMITS.sets.gentleMax : LIMITS.sets.max
         if (!isWhole(sets) || sets < LIMITS.sets.min || sets > mostSets) {
@@ -164,6 +170,7 @@ export function checkPlan(
             sets: sets as number,
             target: { min: min as number, max: max as number },
             startKg: startKg as number,
+            ...(isReason(reason) && { reason }),
           },
         ]
       })

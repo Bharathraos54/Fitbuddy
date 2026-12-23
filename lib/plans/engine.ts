@@ -12,8 +12,8 @@ import {
 import type { Days, Goal } from './answers.ts'
 import type { BodyEffects } from './body.ts'
 
-// Builds plans from rules. The AI may only choose which library exercise fills a
-// slot (see ai.ts); sets, targets, weights and the schedule always come from here.
+// Builds the standard plans from rules. The AI can write the sessions of the recommended
+// plan instead (see ai.ts). Weights and the schedule always come from here.
 
 export const PLAN_TYPES = ['full', 'cardio', 'short'] as const
 export type PlanType = (typeof PLAN_TYPES)[number]
@@ -50,7 +50,7 @@ export const TRAINING_DAYS: Record<Days, string[]> = {
 type Slot = {
   key: string
   patterns: Pattern[]
-  /** Best first. Used by the template, and whenever the AI is not. */
+  /** Best first. */
   prefer: string[]
 }
 
@@ -86,7 +86,7 @@ const HINGE: Slot = {
   prefer: ['dumbbell-romanian-deadlift', 'glute-bridge', 'bodyweight-good-morning'],
 }
 
-export const STRENGTH_SLOTS = {
+const STRENGTH_SLOTS = {
   fullA: [
     SQUAT,
     PUSH,
@@ -108,8 +108,7 @@ export const STRENGTH_SLOTS = {
   shortA: [SQUAT, PUSH, PULL],
   shortB: [HINGE, OVERHEAD, PULL_B],
 } satisfies Record<string, Slot[]>
-export type StrengthKey = keyof typeof STRENGTH_SLOTS
-export const STRENGTH_KEYS = Object.keys(STRENGTH_SLOTS) as StrengthKey[]
+type StrengthKey = keyof typeof STRENGTH_SLOTS
 
 const CARDIO_SLOTS: Slot[] = [
   { key: 'cardio', patterns: ['cardio'], prefer: ['treadmill-walk', 'brisk-walk', 'stationary-bike', 'elliptical'] },
@@ -117,15 +116,12 @@ const CARDIO_SLOTS: Slot[] = [
   { key: 'core', patterns: ['core'], prefer: ['bird-dog', 'dead-bug', 'incline-plank', 'pallof-press'] },
 ]
 
-/** What the AI chose: one library id per slot, for each strength session. */
-export type Picks = Record<StrengthKey, Record<string, string>>
-
-export function candidates(slot: Slot, allowed: Exercise[]): Exercise[] {
+function candidates(slot: Slot, allowed: Exercise[]): Exercise[] {
   return allowed.filter(e => slot.patterns.includes(e.pattern))
 }
 
 /** You hold up most of your own weight in these, so they come last for heavier people. */
-const OWN_WEIGHT = new Set([
+export const OWN_WEIGHT = new Set([
   'step-up', 'reverse-lunge', 'incline-push-up', 'knee-push-up', 'push-up',
   'incline-plank', 'plank', 'side-plank', 'assisted-pull-up', 'treadmill-walk',
 ])
@@ -137,6 +133,14 @@ const rank = (slot: Slot, e: Exercise, supported: boolean) => {
 
 const LOWER: Pattern[] = ['squat', 'lunge', 'hinge', 'leg_isolation']
 const UPPER: Pattern[] = ['push', 'overhead_push', 'pull', 'arms']
+
+const SMALL = new Set([
+  'calf-raise', 'standing-calf-raise', 'hip-abduction-machine', 'side-lying-hip-abduction',
+  'lateral-raise', 'face-pull', 'rear-delt-fly',
+])
+/** Bigger exercises go first, while people are fresh, then smaller ones, then core. */
+export const sizeOrder = (e: Exercise): 0 | 1 | 2 =>
+  e.pattern === 'core' ? 2 : e.pattern === 'arms' || SMALL.has(e.id) ? 1 : 0
 
 function templateFill(slots: Slot[], suitable: Exercise[], count: number, supported: boolean): Exercise[] {
   const allowed = supported
@@ -162,13 +166,13 @@ function templateFill(slots: Slot[], suitable: Exercise[], count: number, suppor
     if (!next) break
     chosen.push(next)
   }
-  return chosen.slice(0, count)
+  return chosen.slice(0, count).sort((a, b) => sizeOrder(a) - sizeOrder(b))
 }
 
 // ─── Plans ───────────────────────────────────────────────────
 
 /** S = strength (alternates A, B), C = cardio. */
-function schedule(type: PlanType, days: number): ('S' | 'C')[] {
+export function schedule(type: PlanType, days: number): ('S' | 'C')[] {
   const strengthFirst: Record<number, string> = { 2: 'SS', 3: 'SSS', 4: 'SSSC' }
   const mixed: Record<number, string> = { 2: 'SC', 3: 'SCS', 4: 'SCSC' }
   return [...((type === 'cardio' ? mixed : strengthFirst)[days] ?? '')] as ('S' | 'C')[]
@@ -182,45 +186,40 @@ export function prescribe(e: Exercise, type: PlanType, gentle: boolean, week: nu
   return {
     exerciseId: e.id,
     // One set fewer in week 1, while everything is new.
-    sets: gentle || week === 0 ? LIMITS.sets.gentleMax : LIMITS.sets.max,
+    sets: gentle || week === 0 ? LIGHT_WEEK_SETS : LIMITS.sets.max,
     target: { ...e.target },
     startKg: e.load.kind === 'weight' ? e.load.startKg : 0,
   }
 }
 
-/** Null when there are too few suitable exercises, or a check fails. Callers must not force it. */
-export function buildPlan(type: PlanType, ctx: PlanContext, picks?: Picks, supported = false): Plan | null {
-  const { gentle } = ctx.restrictions
-  const allowed = allowedExercises(ctx)
-  const size = (n: number) => (gentle ? Math.min(n, LIMITS.exercises.gentleMax) : n)
+const SESSION_NAMES = { A: 'Strength A', B: 'Strength B', C: 'Cardio and core' } as const
+export type SessionKey = keyof typeof SESSION_NAMES
+export const LIGHT_WEEK_SETS = LIMITS.sets.gentleMax
 
-  const strength = (letter: 'A' | 'B'): Exercise[] => {
-    const key: StrengthKey = `${type === 'short' ? 'short' : 'full'}${letter}`
-    const slots = STRENGTH_SLOTS[key]
-    if (!picks) return templateFill(slots, allowed, size(slots.length), supported)
-    return slots.flatMap(slot => {
-      const e = getExercise(picks[key]?.[slot.key] ?? '')
-      return e ? [e] : []
-    })
-  }
-  const sessions = {
-    A: { name: 'Strength A', exercises: strength('A') },
-    B: { name: 'Strength B', exercises: strength('B') },
-    C: { name: 'Cardio and core', exercises: templateFill(CARDIO_SLOTS, allowed, 3, supported) },
-  }
-
+/** Repeats the sessions over the 4 weeks. A and B take turns. */
+export function repeatSessions(type: PlanType, days: number, exercises: (key: SessionKey, week: number) => PlannedExercise[]): Plan {
   let strengthCount = 0
-  const plan: Plan = {
+  return {
     weeks: Array.from({ length: LIMITS.weeks }, (_, week) => ({
-      sessions: schedule(type, ctx.daysPerWeek).map((kind): PlannedSession => {
-        const session = kind === 'C' ? sessions.C : strengthCount++ % 2 === 0 ? sessions.A : sessions.B
-        return {
-          name: session.name,
-          exercises: session.exercises.map(e => prescribe(e, type, gentle, week)),
-        }
+      sessions: schedule(type, days).map((kind): PlannedSession => {
+        const key = kind === 'C' ? 'C' : strengthCount++ % 2 === 0 ? 'A' : 'B'
+        return { name: SESSION_NAMES[key], exercises: exercises(key, week) }
       }),
     })),
   }
+}
+
+/** Null when there are too few suitable exercises, or a check fails. Callers must not force it. */
+export function buildPlan(type: PlanType, ctx: PlanContext, supported = false): Plan | null {
+  const { gentle } = ctx.restrictions
+  const allowed = allowedExercises(ctx)
+  const strength = (letter: 'A' | 'B') => {
+    const slots = STRENGTH_SLOTS[`${type === 'short' ? 'short' : 'full'}${letter}` as StrengthKey]
+    return templateFill(slots, allowed, gentle ? Math.min(slots.length, LIMITS.exercises.gentleMax) : slots.length, supported)
+  }
+  const chosen = { A: strength('A'), B: strength('B'), C: templateFill(CARDIO_SLOTS, allowed, 3, supported) }
+
+  const plan = repeatSessions(type, ctx.daysPerWeek, (key, week) => chosen[key].map(e => prescribe(e, type, gentle, week)))
   const checked = checkPlan(plan, ctx, EXERCISES)
   return checked.ok ? checked.plan : null
 }
@@ -256,16 +255,13 @@ export type PlanOption = { type: PlanType; source: PlanSource; plan: Plan }
 export function buildOptions(
   goal: Goal,
   ctx: PlanContext,
-  picks?: Picks,
   body?: BodyEffects
 ): { reason: string; options: PlanOption[] } | null {
   const { gentle } = ctx.restrictions
   const { type, reason } = recommend(goal, ctx.daysPerWeek as Days, gentle, body?.underweight)
   const types = gentle ? [type] : [type, ...PLAN_TYPES.filter(t => t !== type && !(body?.underweight && t === 'cardio'))]
   const options = types.flatMap((t): PlanOption[] => {
-    const fromAi = picks && buildPlan(t, ctx, picks)
-    if (fromAi) return [{ type: t, source: 'ai', plan: fromAi }]
-    const plan = buildPlan(t, ctx, undefined, body?.supported)
+    const plan = buildPlan(t, ctx, body?.supported)
     return plan ? [{ type: t, source: 'template', plan }] : []
   })
   return options[0]?.type === type ? { reason, options } : null

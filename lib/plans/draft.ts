@@ -1,9 +1,10 @@
 import type { Level, Place, StressArea } from '../exercises/types.ts'
 import { checkPlan, type Plan } from '../safety/plan-rules.ts'
 import { screen, type Restrictions } from '../safety/screening.ts'
-import type { PickExercises } from './ai.ts'
+import type { WritePlan } from './ai.ts'
 import { DAYS, GOALS, isObject, levelFrom, oneOf, PLACES, type Days, type Goal, type OnboardingAnswers } from './answers.ts'
-import { ADULT_AGE, bodyEffects, bodyMessages, capLevel, parseBody, type Body } from './body.ts'
+import { ADULT_AGE, bodyBands, bodyEffects, bodyMessages, capLevel, parseBody, type Body } from './body.ts'
+import { checkQuality } from './quality.ts'
 import { buildOptions, PLAN_TYPES, type PlanOption, type PlanSource, type PlanType } from './engine.ts'
 
 // A draft is the plan before it is saved. It lives in the browser until the person
@@ -26,7 +27,7 @@ export type DraftResult =
   | { outcome: 'ok'; draft: Draft }
   | { outcome: 'not_eligible' | 'incomplete' | 'see_professional_first'; messages: string[] }
 
-export async function createDraft(answers: OnboardingAnswers, pick?: PickExercises): Promise<DraftResult> {
+export async function createDraft(answers: OnboardingAnswers, write?: WritePlan): Promise<DraftResult> {
   const { goal, days, place, body, health } = answers
   const screened = screen(health)
   if (screened.outcome !== 'ok') return screened
@@ -37,24 +38,35 @@ export async function createDraft(answers: OnboardingAnswers, pick?: PickExercis
   const level = capLevel(levelFrom(answers.ability), effects)
   const ctx = { place, level, daysPerWeek: days, restrictions }
 
-  // Anyone whose health answers, age, height or weight change the plan gets a rules-only
-  // one, so nothing the AI sees can hint at them.
-  let picks = null
-  if (pick && health.flags.length === 0 && !Object.values(effects).some(Boolean)) {
-    try {
-      picks = await pick({ goal, days, place, level })
-    } catch (err) {
-      console.error('AI plan failed, using the template:', err instanceof Error ? err.message : err)
-    }
-  }
-
-  const built = buildOptions(goal, ctx, picks ?? undefined, effects)
+  const built = buildOptions(goal, ctx, effects)
   if (!built) {
     return {
       outcome: 'see_professional_first',
       messages: [
         'We don’t have enough exercises that suit everything you told us. A physiotherapist or qualified trainer can build a plan around you.',
       ],
+    }
+  }
+
+  // The AI may write the recommended plan. The others stay standard. Anyone who ticked a
+  // health question gets rules-only plans, so nothing the AI sees can hint at their health.
+  const [recommended] = built.options
+  if (write && health.flags.length === 0) {
+    try {
+      const plan = await write({
+        // We never suggest losing fat to someone underweight.
+        goal: effects.underweight && goal === 'fat' ? 'fit' : goal,
+        days, place, level,
+        type: recommended.type,
+        ...bodyBands(body, effects),
+      })
+      // Checked again here, so no writer can skip the checks.
+      const checked = plan && checkPlan(plan, ctx)
+      if (checked?.ok && checkQuality(checked.plan, ctx, recommended.type, effects.supported).length === 0) {
+        built.options[0] = { type: recommended.type, source: 'ai', plan: checked.plan }
+      }
+    } catch (err) {
+      console.error('AI plan failed, using the standard one:', err instanceof Error ? err.message : err)
     }
   }
   return { outcome: 'ok', draft: { goal, days, place, level, body, restrictions, messages, ...built } }

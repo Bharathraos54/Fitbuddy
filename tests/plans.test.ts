@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { getExercise } from '../lib/exercises/library.ts'
+import { PROFILES } from '../evals/beginner-plans/profiles.ts'
+import { EXERCISES, getExercise } from '../lib/exercises/library.ts'
 import type { Level, StressArea } from '../lib/exercises/types.ts'
 import { DAYS, GOALS, levelFrom, parseAnswers, PLACES } from '../lib/plans/answers.ts'
-import { askedSlots, parsePicks } from '../lib/plans/ai.ts'
+import { planSchema, readPlan, SYSTEM_PROMPT, userPrompt, writePlan, type PlanInput } from '../lib/plans/ai.ts'
+import { bodyBands, bodyEffects } from '../lib/plans/body.ts'
 import { createDraft, parseSave } from '../lib/plans/draft.ts'
 import {
   buildOptions,
@@ -11,11 +13,11 @@ import {
   PLAN_TYPES,
   recommend,
   sessionMinutes,
-  STRENGTH_KEYS,
-  STRENGTH_SLOTS,
-  type Picks,
+  type PlanType,
 } from '../lib/plans/engine.ts'
-import { allowedExercises, checkPlan, type PlanContext } from '../lib/safety/plan-rules.ts'
+import { REASON_KEYS, REASONS } from '../lib/exercises/reasons.ts'
+import { checkQuality } from '../lib/plans/quality.ts'
+import { checkPlan, type PlanContext } from '../lib/safety/plan-rules.ts'
 import type { Restrictions } from '../lib/safety/screening.ts'
 
 const NO_LIMITS: Restrictions = { gentle: false, avoidStress: [], avoidLyingFlat: false, avoidStaticHolds: false }
@@ -126,62 +128,161 @@ test('bad or unconsented answers are rejected', () => {
   ]) assert.equal(parseAnswers(bad), null)
 })
 
-// ─── AI choices ──────────────────────────────────────────────
+// ─── Plan quality ────────────────────────────────────────────
 
-const templatePicks = (ctx: PlanContext): Picks => {
-  const allowed = allowedExercises(ctx)
-  return Object.fromEntries(STRENGTH_KEYS.map(key => {
-    const used = new Set<string>()
-    return [key, Object.fromEntries(STRENGTH_SLOTS[key].map(slot => {
-      const e = allowed.find(x => (slot.patterns as string[]).includes(x.pattern) && !used.has(x.id))!
-      used.add(e.id)
-      return [slot.key, e.id]
-    }))]
-  })) as Picks
+test('our standard plans pass the quality checks too', () => {
+  const failed = new Set<string>()
+  for (const place of PLACES) for (const level of LEVELS) for (const type of PLAN_TYPES) for (const daysPerWeek of DAYS)
+    for (const supported of [false, true]) {
+      const ctx = context({ place, level, daysPerWeek })
+      for (const p of checkQuality(buildPlan(type, ctx, supported)!, ctx, type, supported)) {
+        failed.add(`${place} L${level} ${type} ${supported ? 'supported' : ''}: ${p.message}`)
+      }
+    }
+  assert.deepEqual([...failed], [])
+})
+
+test('every exercise has a reason that is true of it', () => {
+  for (const e of EXERCISES) assert.ok(REASON_KEYS.some(k => REASONS[k].fits(e)), e.id)
+})
+
+// ─── AI plans ────────────────────────────────────────────────
+
+const input = (over: Partial<PlanInput> = {}): PlanInput => ({
+  goal: 'muscle', days: 3, place: 'large_gym', level: 2, type: 'full', age: 'under_65', size: 'middle', ...over,
+})
+type Item = { exerciseId: string; sets: number; min: number; max: number; reason: string }
+type Answer = Record<'strengthA' | 'strengthB' | 'cardio', Item[]>
+
+/** A good answer, made from the standard plan. */
+function goodAnswer(i: PlanInput): Answer {
+  const plan = buildPlan(i.type, context({ place: i.place, level: i.level, daysPerWeek: i.days }), i.size === 'higher')!
+  const sessions = plan.weeks.slice(1, 3).flatMap(w => w.sessions)
+  const of = (name: string): Item[] =>
+    (sessions.find(s => s.name === name)?.exercises ?? []).map(x => ({
+      exerciseId: x.exerciseId, sets: x.sets, ...x.target,
+      reason: REASON_KEYS.find(k => REASONS[k].fits(getExercise(x.exerciseId)!))!,
+    }))
+  // Our standard cardio day at home borrows a leg exercise. The AI is asked for cardio and core only.
+  const cardio = of('Cardio and core').filter(x => ['cardio', 'core'].includes(getExercise(x.exerciseId)!.pattern))
+  if (cardio.length === 2) cardio.push({ exerciseId: 'dead-bug', sets: 1, min: 5, max: 10, reason: 'core' })
+  return { strengthA: of('Strength A'), strengthB: of('Strength B'), cardio }
+}
+const problemsWith = (change: (a: Answer) => void, i = input()) => {
+  const answer = goodAnswer(i)
+  change(answer)
+  const read = readPlan(JSON.stringify(answer), i)
+  return read.ok ? [] : read.problems
 }
 
-test('valid AI choices are used', () => {
-  const ctx = context()
-  const picks = parsePicks(JSON.stringify(templatePicks(ctx)), ctx)
-  assert.ok(picks)
-  assert.ok(buildOptions('fit', ctx, picks)!.options.every(o => o.source === 'ai'))
-})
-
-test('any bad AI choice throws the whole answer away', () => {
-  const ctx = context()
-  const good = templatePicks(ctx)
-  const bad = (change: (p: Picks) => void) => {
-    const copy = structuredClone(good)
-    change(copy)
-    return parsePicks(JSON.stringify(copy), ctx)
+test('a good AI answer becomes a full plan, for every kind of person it is asked about', () => {
+  for (const place of PLACES) for (const level of LEVELS) for (const type of PLAN_TYPES) for (const days of DAYS) for (const size of ['middle', 'higher'] as const) {
+    const i = input({ place, level, type: type as PlanType, days, size })
+    const read = readPlan(JSON.stringify(goodAnswer(i)), i)
+    assert.ok(read.ok, `${place} ${level} ${type} ${days} ${size}: ${read.ok || read.problems.join(' ')}`)
+    assert.equal(read.plan.weeks.length, 4)
+    // Week 1 is lighter, and weights are ours.
+    for (const x of read.plan.weeks[0].sessions.flatMap(s => s.exercises)) {
+      const e = getExercise(x.exerciseId)!
+      assert.ok(x.sets <= 2)
+      assert.equal(x.startKg, e.load.kind === 'weight' ? e.load.startKg : 0)
+    }
   }
-  assert.equal(parsePicks('not json', ctx), null)
-  assert.equal(parsePicks('{}', ctx), null)
-  assert.equal(bad(p => { p.fullA.push = 'barbell-bench-press' }), null) // invented
-  assert.equal(bad(p => { p.fullA.push = 'push-up' }), null) // too hard for level 2
-  assert.equal(bad(p => { p.fullA.push = 'leg-press' }), null) // wrong slot
-  assert.equal(bad(p => { p.fullB.legs = 'calf-raise'; p.fullB.hips = 'calf-raise' }), null) // twice
 })
 
-test('the AI is only asked when each slot has something to choose from', () => {
-  assert.ok(askedSlots(context()))
-  assert.equal(askedSlots(context({ place: 'home_dumbbells', level: 1 })), null)
+test('unsafe or unbalanced AI answers are caught, and the problem is named', () => {
+  const caught = (change: (a: Answer) => void, expected: RegExp, i = input()) =>
+    assert.match(problemsWith(change, i).join('\n'), expected)
+  const swap = (from: string, to: string) => (a: Answer) => {
+    const x = [...a.strengthA, ...a.strengthB].find(y => y.exerciseId === from)!
+    const e = getExercise(to)!
+    Object.assign(x, { exerciseId: to, ...e.target, reason: REASON_KEYS.find(k => REASONS[k].fits(e)) })
+  }
+  caught(a => { a.strengthA[0].exerciseId = 'barbell-squat' }, /not on the list/) // invented
+  caught(swap('machine-chest-press', 'push-up'), /Push-up is not suitable/) // too hard
+  caught(swap('leg-press', 'goblet-squat'), /not suitable/, input({ level: 1 }))
+  caught(a => { a.strengthA[0].sets = 5 }, /Strength A, leg-press: Sets must be 1 to 3/)
+  caught(a => { a.strengthA[0].max = 30 }, /Target must be within 8 to 12/)
+  caught(a => { a.strengthA[1] = { ...a.strengthA[0] } }, /appears twice/)
+  caught(a => { a.strengthA = a.strengthA.filter(x => getExercise(x.exerciseId)!.pattern !== 'pull') }, /Needs a pull exercise/)
+  caught(a => { a.strengthA.reverse() }, /Order must be/)
+  caught(a => { a.strengthA[0].reason = 'pulling' }, /reason is not true/) // false claim
+  caught(a => { a.strengthA[0].reason = 'melts fat' }, /reason is not true/)
+  caught(a => { delete (a.strengthA[0] as Partial<Item>).reason }, /needs a reason/)
+  caught(swap('leg-extension', 'step-up'), /more supportive/, input({ size: 'higher' }))
+  caught(a => { a.strengthA.push(...a.strengthB) }, /Must have 3 to 6|twice/)
+  caught(a => { a.cardio = a.strengthA }, /must have cardio/, input({ type: 'cardio' }))
+  assert.equal(readPlan('not json', input()).ok, false)
+  assert.equal(readPlan('null', input()).ok, false)
 })
 
-test('the AI never runs for anyone with health limits, and never sees health answers', async () => {
-  const calls: unknown[] = []
-  const pick = async (input: unknown) => { calls.push(input); return null }
-  await createDraft(parseAnswers(request({}, { flags: ['high_blood_pressure'], noneApply: false }))!, pick)
+test('the AI gets one retry with the problems, then the standard plan is used', async () => {
+  const good = JSON.stringify(goodAnswer(input()))
+  const bad = JSON.stringify({ ...goodAnswer(input()), strengthA: [] })
+  const run = async (...answers: (string | null)[]) => {
+    const asked: (string | undefined)[] = []
+    const plan = await writePlan(input(), async retry => { asked.push(retry); return answers[asked.length - 1] })
+    return { plan, asked }
+  }
+  assert.equal((await run(good)).asked.length, 1)
+  const fixed = await run(bad, good)
+  assert.ok(fixed.plan)
+  assert.match(fixed.asked[1]!, /Strength A: Must have 3 to 6 exercises/)
+  const never = await run(bad, bad, good)
+  assert.equal(never.plan, null)
+  assert.equal(never.asked.length, 2)
+  assert.equal((await run(null, good)).plan, null)
+})
+
+test('the AI never hears about health, exact body numbers, or exercises that do not suit', async () => {
+  const calls: PlanInput[] = []
+  const write = async (i: PlanInput) => { calls.push(i); return null }
+  const ask = (over: object, health: object = {}) => createDraft(parseAnswers(request(over, health))!, write)
+  for (const flag of ['high_blood_pressure', 'diabetes', 'other_condition']) await ask({}, { flags: [flag], noneApply: false })
   assert.equal(calls.length, 0)
-  await createDraft(parseAnswers(request({}, { flags: ['diabetes'], noneApply: false }))!, pick)
-  assert.equal(calls.length, 0)
-  await createDraft(parseAnswers(request())!, pick)
-  assert.deepEqual(calls, [{ goal: 'muscle', days: 3, place: 'large_gym', level: 2 }])
+
+  await ask({ body: { age: 71, heightCm: 163, weightKg: 97.5 } })
+  await ask({ goal: 'fat', body: { age: 29, heightCm: 183, weightKg: 52 } })
+  await ask({ body: { age: 29, heightCm: null, weightKg: null } })
+  assert.deepEqual(calls.map(c => [c.age, c.size, c.level, c.goal]), [
+    ['65_plus', 'higher', 1, 'muscle'], ['under_65', 'lower', 2, 'fit'], ['under_65', 'not_given', 2, 'muscle'],
+  ])
+  assert.deepEqual(Object.keys(calls[0]).sort(), ['age', 'days', 'goal', 'level', 'place', 'size', 'type'])
+
+  const text = SYSTEM_PROMPT + userPrompt(calls[0])
+  for (const secret of ['71', '163', '97.5', 'BMI', 'obes', 'goblet-squat']) assert.ok(!text.includes(secret), secret)
+  // Stored separately by the API, so it must not depend on the person.
+  assert.deepEqual(planSchema(calls[0]), planSchema(calls[2]))
 })
 
-test('an AI failure still gives a plan', async () => {
-  const result = await createDraft(parseAnswers(request())!, async () => { throw new Error('timeout') })
-  assert.ok(result.outcome === 'ok' && result.draft.options.every(o => o.source === 'template'))
+test('bands follow the same cut-offs as the rules', () => {
+  const band = (age: number, heightCm: number | null, weightKg: number | null) => {
+    const b = { age, heightCm, weightKg }
+    return bodyBands(b, bodyEffects(b))
+  }
+  assert.deepEqual(band(64, 170, 65), { age: 'under_65', size: 'middle' })
+  assert.deepEqual(band(65, 200, 110), { age: '65_plus', size: 'higher' }) // exactly 27.5
+  assert.deepEqual(band(30, 200, 73.9), { age: 'under_65', size: 'lower' })
+  assert.deepEqual(band(30, null, null), { age: 'under_65', size: 'not_given' })
+})
+
+test('an AI plan is recommended, can be saved, and never skips the checks', async () => {
+  const answers = parseAnswers(request())!
+  const read = readPlan(JSON.stringify(goodAnswer(input())), input())
+  assert.ok(read.ok)
+  const result = await createDraft(answers, async () => read.plan)
+  assert.ok(result.outcome === 'ok')
+  assert.deepEqual(result.draft.options.map(o => o.source), ['ai', 'template', 'template'])
+  const saved = parseSave({ draft: result.draft, type: 'full' })
+  assert.equal(saved?.source, 'ai')
+  assert.ok(saved.plan.weeks[0].sessions[0].exercises[0].reason)
+
+  const unsafe = structuredClone(read.plan)
+  unsafe.weeks[0].sessions[0].exercises[0].sets = 9
+  for (const write of [async () => unsafe, async () => null, async () => { throw new Error('timeout') }]) {
+    const fallback = await createDraft(answers, write)
+    assert.ok(fallback.outcome === 'ok' && fallback.draft.options.every(o => o.source === 'template'))
+  }
 })
 
 // ─── Drafts and saving ───────────────────────────────────────
@@ -266,9 +367,16 @@ test('nobody underweight is given a fat-loss plan', async () => {
   assert.match(draft.messages[0], /See a GP/)
 })
 
-test('the AI never runs when age, height or weight change the plan', async () => {
-  let calls = 0
-  const pick = async () => { calls++; return null }
-  for (const b of [body(70), body(30, 170, 100), body(30, 175, 50)]) await createDraft(parseAnswers(request(b))!, pick)
-  assert.equal(calls, 0)
+// ─── Eval profiles ───────────────────────────────────────────
+
+test('the eval profiles are people the app could really ask the AI about', () => {
+  assert.equal(PROFILES.length, 20)
+  assert.equal(new Set(PROFILES.map(p => p.id)).size, 20)
+  assert.equal(PROFILES.filter(p => p.holdout).length, 5)
+  for (const { id, input: i } of PROFILES) {
+    const recommended = recommend(i.goal, i.days, false, i.size === 'lower').type
+    assert.equal(i.type, recommended, id)
+    if (i.age === '65_plus') assert.equal(i.level, 1, id)
+    assert.ok(readPlan(JSON.stringify(goodAnswer(i)), i).ok, id)
+  }
 })

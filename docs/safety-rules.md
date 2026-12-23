@@ -40,7 +40,7 @@ A plan that fails any check is thrown away and replaced with a fallback. It is n
 
 ## 4. Age, height and weight
 
-Age is required. Height and weight are optional. They are saved in the profile, covered by the same consent, and never sent to the AI.
+Age is required. Height and weight are optional. They are saved in the profile, covered by the same consent. The exact numbers are never sent to the AI. It gets two broad bands instead: under 65 or 65 and over, and lower, middle or higher weight for height (or not given).
 
 | What we see | What changes |
 |---|---|
@@ -51,17 +51,32 @@ Age is required. Height and weight are optional. They are saved in the profile, 
 
 - 27.5 is the NHS obesity threshold for Asian, Black and Middle Eastern backgrounds (30 for most others). We use it for everyone because it only makes plans easier, and we don't ask about ethnicity.
 - **They do not change starting weights.** What someone can do is a better guide than their size, so weights start light for everyone.
-- Anyone these rules affect gets a rules-only plan. We never show a BMI number or label.
+- These rules hold whoever writes the plan. For an AI plan, code rejects exercises that hold up a lot of body weight when BMI is 27.5 or more and something more supportive does the same job.
+- We never show a BMI number or label. The AI writes no text, so it can't comment on anyone's body.
 
-## 5. What the AI may do
+## 5. What the AI may do (changed 23 Dec 2026, switched off)
 
-It picks one library exercise per slot, and nothing else. Sets, reps, weights, schedule and all wording come from rules and our own library. One wrong choice throws its whole answer away and the template plan is used. The same happens if it fails, takes over 15 seconds, or the daily cap is reached (5 per person, 100 for signed-out visitors, 300 overall).
+It writes the sessions of the recommended plan: which library exercises, in what order, the sets and rep ranges, and a reason picked from our approved list. The safety rules are in its instructions, **and code checks its answer**. A rule in the instructions only guides it. The code check is what protects people.
+
+It never writes text that people read, and never sets weights. The two alternative plans always come from rules.
+
+An AI plan must pass the checks in section 2, plus these (`lib/plans/quality.ts`):
+
+- Every strength session has a main leg, push and pull exercise, when the person's list has them. Full-body and cardio plans also have core work every week.
+- Bigger exercises first, then smaller ones, then core.
+- 20 to 50 minutes a visit, or 20 to 35 for the short plan.
+- Weekly sets: at most 21 for legs, 12 each for push and pull, 15 for core, 9 for arms. No limit is below what our standard plans already reach.
+- Each reason is true of its exercise. For example, "the machine guides the movement" is only allowed for guided machines.
+
+If a plan breaks a rule, the AI gets the exact problems and one more try. If that fails, or it takes over 25 seconds in total, or the daily cap is reached (5 per person, 100 for signed-out visitors, 300 overall), the person gets the standard plan. One retry counts as the same use.
 
 ## 6. For the trainer or health professional to check
 
 - The time limits in the questions: dizziness in the last 12 months, surgery or birth in the last 6 months. The surgery and birth limits are our own guess.
 - **No first-timer pulling exercise for home.** Those plans use a biceps curl instead. Someone at home with a shoulder limit also gets no pushing exercise.
 - The age and BMI rules above, especially which exercises count as supporting the body.
+- **The numbers in section 5**: weekly sets, visit lengths, and what counts as a main or smaller exercise.
+- The instructions for the AI (`SYSTEM_PROMPT` in `lib/plans/ai.ts`), especially what suits each goal.
 - Which cardio machines suit a knee injury. The library currently allows all of them.
 
 ## 7. Later

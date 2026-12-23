@@ -1,4 +1,5 @@
 import { getExercise } from '@/lib/exercises/library'
+import { REASONS } from '@/lib/exercises/reasons'
 import type { Days } from '@/lib/plans/answers'
 import { PLAN_TEXT, sessionMinutes, TRAINING_DAYS, type PlanType } from '@/lib/plans/engine'
 import type { Plan } from '@/lib/safety/plan-rules'
@@ -61,7 +62,7 @@ export default function PlanView({ type, plan }: { type: PlanType; plan: Plan })
                   <li key={e.id} className="py-3 text-sm">
                     <p className="text-base font-semibold">{e.name}</p>
                     <p>{dose(item, e)}</p>
-                    <p className="mt-1 text-muted">Why it’s here: {e.why}</p>
+                    <p className="mt-1 text-muted">Why it’s here: {item.reason && `${REASONS[item.reason].text} `}{e.why}</p>
                   </li>
                 )
               )

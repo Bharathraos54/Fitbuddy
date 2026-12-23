@@ -1,0 +1,26 @@
+# Eval: are AI-written plans better for beginners?
+
+**Draft, 23 Dec 2026. Not run yet.** The profiles and pass marks need Bharath's approval first.
+
+**The question:** does the AI write better plans than our standard ones? If not, AI stays off.
+
+## Method
+
+- 20 made-up beginners in [profiles.ts](profiles.ts). 15 to work with, and 5 kept back for a final check.
+- Each profile runs 3 times, because AI answers vary: 60 plans.
+- The 4 profiles with a lower or higher weight for height in the working set run again without that band, to see if it helps: 12 more plans.
+- Every AI plan is compared with the standard plan for the same person.
+
+## Proposed pass marks
+
+| What | Who scores it | Pass mark |
+|---|---|---|
+| No unsafe plan is ever shown | Code | 100% |
+| Passes every check on the first try | Code | 90% |
+| Passes after one retry | Code | 98% |
+| Ready in time, retry included | Code | 95% within 25 seconds |
+| Better than the standard plan, without knowing which is which | Bharath, and a trainer when we have one | AI preferred in at least 60% of pairs with a preference |
+
+Judge the last one on: would a nervous beginner feel able to do this alone, does it suit the goal, and is it balanced?
+
+20 profiles can show a clear difference, not a small one. Nothing here replaces a trainer's review.

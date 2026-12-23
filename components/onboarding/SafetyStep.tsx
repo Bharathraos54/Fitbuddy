@@ -53,8 +53,11 @@ export default function SafetyStep({ value, onChange }: { value: HealthForm; onC
         <p>Your answers decide which exercises to leave out. We use them once and don’t keep them. We
           also use your age, height and weight, which we save in your profile.</p>
         <p>
-          From your health answers we only save what your plan must avoid, such as “no knee exercises”. None of this is sent to AI, and
-          it is deleted with your account. Until you save, the plan stays on this device for up to a day.
+          From your health answers we only save what your plan must avoid, such as “no knee exercises”. It is deleted with your account. Until you save, the plan stays on this device for up to a day.
+        </p>
+        <p>
+          Your health answers are never shared with AI. If AI helps write your plan, it sees only a broad age group and size
+          range, never your exact age, height or weight.
         </p>
       </div>
       <Choice

@@ -1,0 +1,78 @@
+import { getExercise } from '../exercises/library.ts'
+import type { Exercise } from '../exercises/types.ts'
+import { allowedExercises, type Plan, type PlanContext, type Problem } from '../safety/plan-rules.ts'
+import { OWN_WEIGHT, sessionMinutes, sizeOrder, type PlanType } from './engine.ts'
+
+// Is this a sensible plan, not only a safe one? checkPlan covers safety. An AI plan must
+// pass both. The numbers are our own judgement: a trainer still has to review them.
+
+export const QUALITY = {
+  minutes: { min: 20, max: { full: 50, cardio: 50, short: 35 } satisfies Record<PlanType, number> },
+  /** The most sets in a week. Our standard plans reach 21 for legs, 9 for push and pull, and 9 for arms at home. */
+  weeklySets: { legs: 21, push: 12, pull: 12, core: 15, arms: 9 },
+} as const
+
+export type Group = keyof typeof QUALITY.weeklySets
+export function groupOf(e: Exercise): Group | 'cardio' {
+  if (e.pattern === 'push' || e.pattern === 'overhead_push') return 'push'
+  if (e.pattern === 'pull' || e.pattern === 'core' || e.pattern === 'arms' || e.pattern === 'cardio') return e.pattern
+  return 'legs'
+}
+const isMain = (e: Exercise) => sizeOrder(e) === 0
+
+export function checkQuality(plan: Plan, ctx: PlanContext, type: PlanType, supported = false): Problem[] {
+  const problems: Problem[] = []
+  const allowed = allowedExercises(ctx)
+  // Some places and levels have nothing suitable for a group, so we can't ask for it.
+  const canCover = (group: Group) => allowed.some(e => groupOf(e) === group && (group !== 'legs' || isMain(e)))
+
+  plan.weeks.forEach((week, w) => {
+    const sets: Record<string, number> = {}
+    let core = false
+
+    week.sessions.forEach((session, s) => {
+      const path = `weeks[${w}].sessions[${s}]`
+      const fail = (message: string) => problems.push({ path, message })
+      const chosen = session.exercises.flatMap(item => getExercise(item.exerciseId) ?? [])
+      const isCardio = chosen.some(e => e.pattern === 'cardio')
+
+      session.exercises.forEach((item, i) => {
+        const group = groupOf(chosen[i])
+        sets[group] = (sets[group] ?? 0) + item.sets
+      })
+      core ||= chosen.some(e => e.pattern === 'core')
+
+      if (!isCardio) {
+        for (const group of ['legs', 'push', 'pull'] as const) {
+          const covered = chosen.some(e => groupOf(e) === group && (group !== 'legs' || isMain(e)))
+          if (!covered && canCover(group)) fail(`Needs a ${group === 'legs' ? 'main leg' : group} exercise`)
+        }
+      }
+      if (chosen.some((e, i) => i > 0 && sizeOrder(e) < sizeOrder(chosen[i - 1]))) {
+        fail('Order must be bigger exercises, then smaller ones, then core')
+      }
+
+      const minutes = sessionMinutes(session)
+      const most = QUALITY.minutes.max[type]
+      if (minutes < QUALITY.minutes.min || minutes > most) {
+        fail(`Takes about ${minutes} minutes. It must take ${QUALITY.minutes.min} to ${most}`)
+      }
+
+      if (supported) {
+        for (const e of chosen.filter(x => OWN_WEIGHT.has(x.id))) {
+          const better = allowed.find(
+            x => groupOf(x) === groupOf(e) && !OWN_WEIGHT.has(x.id) && !chosen.includes(x) && sizeOrder(x) === sizeOrder(e)
+          )
+          if (better) fail(`${e.name} holds up a lot of body weight. Use something more supportive, such as ${better.name}`)
+        }
+      }
+    })
+
+    const path = `weeks[${w}]`
+    for (const [group, most] of Object.entries(QUALITY.weeklySets)) {
+      if ((sets[group] ?? 0) > most) problems.push({ path, message: `${sets[group]} sets a week for ${group}. The most is ${most}` })
+    }
+    if (type !== 'short' && !core && canCover('core')) problems.push({ path, message: 'Needs a core exercise' })
+  })
+  return problems
+}

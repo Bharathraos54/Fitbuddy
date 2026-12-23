@@ -2,7 +2,7 @@
 
 **Draft, 23 Dec 2026.** Sections 1 and 2 describe the code today. Sections 3 and 4 are a proposal. Nothing in them is built.
 
-**The main rule: the rules own the plan, and the AI only chooses from what the rules allow.** If the AI is wrong, slow or switched off, people still get a safe plan.
+**The main rule: the AI may write a plan, but code decides whether anyone sees it.** If the AI is wrong, slow or switched off, people still get a safe plan.
 
 ## 1. The parts
 
@@ -22,7 +22,8 @@
 | | Plan checks (`lib/safety/plan-rules.ts`) | Built for a first plan | Also check changed plans |
 | | Safe swaps (`safeSwaps` in the same file) | Built, used by the guided workout | Used by the agent |
 | | Progression (`lib/workouts/progression.ts`) | Built: when to add weight, and why | Trainer review |
-| Services | Claude (`lib/plans/ai-client.ts`) | One call, picks exercises. Works, but switched off | Second call for the weekly review |
+| | Plan quality (`lib/plans/quality.ts`) | Built: balance, order, length, weekly sets | Trainer review |
+| Services | Claude (`lib/plans/ai-client.ts`) | Writes the recommended plan's sessions, with one retry. Built, switched off, not yet tried with the real AI | Second call for the weekly review |
 | | Supabase | Accounts, plans, limits, logs | Plan change history |
 | | Vercel | Hosts the app | |
 
@@ -33,16 +34,24 @@ flowchart TD
   A[Person answers 5 steps, no account needed] --> B[Safety rules check health, age, height, weight]
   B -->|Not safe to start| S[Stop: get advice first]
   B --> C[Rules filter the exercise library]
-  C -->|Nothing sensitive affects the plan| D[Claude picks one exercise per slot]
-  C -->|Something does, or AI is off| E[Standard picks]
-  D -->|Fails, refuses, or over 15 seconds| E
-  D --> F[Rules set sets, reps, weights and days, then check the plan]
-  E --> F
-  F --> G[Person sees the plan]
+  C --> E[Rules build the standard plans]
+  E -->|Health question ticked, or AI is off| G
+  E -->|Otherwise| D[Claude writes the recommended plan]
+  D --> F{Code checks safety and quality}
+  F -->|Breaks a rule| R[Claude gets the problems and one retry]
+  R --> K{Code checks again}
+  F -->|Passes| G
+  K -->|Passes| G
+  K -->|Fails, refuses, or over 25 seconds in total| T[Standard plan]
+  T --> G[Person sees the plan]
   G --> H[Signs up, plan is checked again and saved]
 ```
 
-**The AI step is switched off for the first testers** (`AI_PLANS=on` turns it on). In one real test on 23 Dec 2026 it took 2.9 seconds, cost about 2.6 cents, and changed 3 of the 10 exercises in the two main strength sessions. One test can't show whether that was better.
+**The AI step is switched off for the first testers** (`AI_PLANS=on` turns it on).
+
+**Why the AI writes the plan now (23 Dec 2026).** The first version only let the AI pick one exercise per slot. In one real test it changed 3 of 10 exercises, for 2.9 seconds and about 2.6 cents. It could never do much more than copy the standard plan. We also want to serve other people later, such as experienced lifters, and can't hand-write a plan for each. So the AI designs the sessions, with the rules as context, and code checks the result. Beginners come first. Each new persona needs its own limits, exercises and test set.
+
+**It stays off until it beats the standard plans** in the test in [evals/beginner-plans](../evals/beginner-plans/README.md).
 
 This is a workflow with one AI step, not an agent. Nothing learns from what the person does next.
 

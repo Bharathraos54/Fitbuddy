@@ -1,7 +1,8 @@
 import type { Level } from '../exercises/types.ts'
 import type { Goal } from './answers.ts'
 
-// How age, height and weight shape a plan. Rules, never AI; see docs/safety-rules.md.
+// How age, height and weight shape a plan; see docs/safety-rules.md. These rules hold
+// whoever writes the plan.
 // They do not set starting weights: what someone can do is a better guide than their size.
 
 /** Height and weight are optional, but only useful together. */
@@ -47,6 +48,18 @@ export function bodyEffects({ age, heightCm, weightKg }: Body): BodyEffects {
     older: age >= OLDER_AGE,
     supported: bmi !== null && bmi >= SUPPORTED_BMI,
     underweight: bmi !== null && bmi < UNDERWEIGHT_BMI,
+  }
+}
+
+/** All the AI is ever told about someone's age and size. Never the numbers. */
+export type AgeBand = 'under_65' | '65_plus'
+export type SizeBand = 'lower' | 'middle' | 'higher' | 'not_given'
+
+export function bodyBands({ heightCm, weightKg }: Body, effects: BodyEffects): { age: AgeBand; size: SizeBand } {
+  const given = heightCm !== null && weightKg !== null
+  return {
+    age: effects.older ? '65_plus' : 'under_65',
+    size: !given ? 'not_given' : effects.underweight ? 'lower' : effects.supported ? 'higher' : 'middle',
   }
 }
 

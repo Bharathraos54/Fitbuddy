@@ -35,7 +35,11 @@ export default function BodyStep({ value, onChange }: { value: BodyForm; onChang
     <div className="space-y-5">
       <p className="text-muted">
         Your age sets how gently you start. Height and weight help us pick exercises that suit your body. They
-        are saved in your profile and never sent to AI.
+        are saved in your profile.
+      </p>
+      <p className="text-sm text-muted">
+        If AI helps write your plan, we share only a broad age group and size range with it, never your exact
+        age, height or weight.
       </p>
       {FIELDS.map(f => {
         const error = left.includes(f.id) ? problem(value, f.id) : ''
