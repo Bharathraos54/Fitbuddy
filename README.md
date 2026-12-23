@@ -18,3 +18,7 @@ Mobile-first workout, diet and goals tracker for gym beginners, with an AI-gener
 - `npm run dev` — dev server
 - `npm run build` — production build
 - `npm run lint` — ESLint
+
+## Credits
+
+Exercise data by [RepDB (repdb.co)](https://repdb.co). It is not included in this repo; see [setup](docs/exercise-library-setup.md).

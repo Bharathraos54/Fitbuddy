@@ -74,8 +74,8 @@ Schema and RLS policies live in `supabase/schema.sql`.
 - **Sub-agents** — for parallel feature building in later phases
 
 ## Current Phase
-v1 features are built. Now turning it into a product for real users:
-- **Phase 0 (in progress):** get it installing, building and running locally
-- **Phase 1:** safe for strangers — verify RLS, rate-limit/cap the Claude endpoint, error states, tests
-- **Phase 2:** beginner-first UX — mobile-first, PWA install + offline set logging, exercise cues, progression
-- **Phase 3:** launch — Vercel deploy, analytics (activation, W1/W4 retention), feedback, landing page
+v1 features are built. Now turning it into a product for gym beginners:
+- **Phase 0 (done):** installs, builds, runs and deploys (PR #1)
+- **Next: the MVP.** Scope is locked in `docs/mvp-scope.md`, built as milestones M1-M6,
+  one PR each. It overrides the v1 scope lists above where they differ.
+- Product context: `docs/discovery.md`, `docs/product-framing.md`
