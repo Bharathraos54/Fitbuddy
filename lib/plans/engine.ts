@@ -174,7 +174,7 @@ function schedule(type: PlanType, days: number): ('S' | 'C')[] {
   return [...((type === 'cardio' ? mixed : strengthFirst)[days] ?? '')] as ('S' | 'C')[]
 }
 
-function prescribe(e: Exercise, type: PlanType, gentle: boolean, week: number): PlannedExercise {
+export function prescribe(e: Exercise, type: PlanType, gentle: boolean, week: number): PlannedExercise {
   if (e.measure === 'minutes') {
     const target = type === 'short' ? { min: 5, max: 10 } : { min: 10, max: 15 }
     return { exerciseId: e.id, sets: 1, target, startKg: 0 }

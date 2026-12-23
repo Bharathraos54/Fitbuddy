@@ -9,17 +9,17 @@
 | Layer | Part | Today | Later |
 |---|---|---|---|
 | Screens | Onboarding (`app/onboarding`) | Built | |
-| | My plan (`app/plan`) | Built: shows the 4 weeks | Weekly view, exercise guide, swaps (M3) |
-| | Workout log (`app/workouts`) | From v1: sets, reps, weight | One-tap logging, "easy / just right / hard" (M4) |
+| | My plan (`app/plan`) | Built: this week, the next session, the 4 weeks | Progress dashboard (M4) |
+| | Guided workout (`app/workout`) | Built: exercise guide, set logging, swaps for the day | "Easy / just right / hard" (M4) |
 | | Weekly check-in | | New: accept a change or keep the plan |
 | Server | Build a plan (`api/generate-plan`) | Built: saves nothing | |
 | | Save a plan (`api/programs`) | Built: checks everything again, then saves all or nothing | |
-| | Log a workout (`api/sessions`) | From v1 | Link each set to the plan and the exercise |
+| | Log a workout (`api/sessions`) | Built: every set is tied to the plan and the exercise | |
 | | Weekly review | | New |
 | Rules | Safety rules (`lib/safety/screening.ts`, `lib/plans/body.ts`) | Built | Trainer review |
 | | Plan engine (`lib/plans/engine.ts`) | Built | |
 | | Plan checks (`lib/safety/plan-rules.ts`) | Built for a first plan | Also check changed plans |
-| | Safe swaps (`safeSwaps` in the same file) | Built, not on a screen yet | Used by M3 and the agent |
+| | Safe swaps (`safeSwaps` in the same file) | Built, used by the guided workout | Used by the agent |
 | | Progression | | New: when to add weight (M4) |
 | Services | Claude (`lib/plans/ai-client.ts`) | One call, picks exercises. Works, but switched off | Second call for the weekly review |
 | | Supabase | Accounts, plans, limits, logs | Plan change history |
@@ -82,11 +82,11 @@ flowchart TD
 
 | When | Change | Why the agent needs it |
 |---|---|---|
-| **M3** | Weekly view and swaps | People need to follow the plan before we can adapt it |
-| **M4** | Save an exercise ID with each set | Sets only store a name today, so a renamed exercise loses its history |
+| **M3, done** | Weekly view and swaps | People need to follow the plan before we can adapt it |
+| **M3, done** | Save an exercise ID with each set | A renamed exercise keeps its history |
 | **M4** | Save easy / just right / hard | It's the main signal, and nothing records it today |
-| **M4** | Save the unit: reps, seconds or minutes | Today the unit is squeezed into the name, e.g. "Plank (seconds)" |
-| **M4** | Keep workouts linked to the plan they came from | A new plan deletes the old plan's routines, which breaks the link |
+| **M3, done** | Save the unit: reps, seconds or minutes | A 30-second plank is not 30 reps |
+| **M3, done** | Keep workouts linked to the plan they came from | Old workouts still make sense after a new plan |
 | **M4** | Progression rules | They create the list of safe changes |
 | **M4** | A second mode for the plan checks | They cap weights at beginner starting levels, so a heavier plan would be rejected |
 | **After the MVP** | Plan change history | To show why the plan changed, undo it, and measure what helps |
@@ -98,4 +98,4 @@ flowchart TD
 
 ## 5. Decision
 
-**23 Dec 2026: the weekly coach comes after the first version (the MVP), at a time Bharath will confirm.** The [locked scope](mvp-scope.md) doesn't change. The M3 and M4 changes above still go ahead, because the MVP's own progression and dashboard need them. Everything marked "After the MVP" waits.
+**23 Dec 2026: the weekly coach comes after the first version (the MVP), at a time Bharath will confirm.** The [locked scope](mvp-scope.md) doesn't change. The M4 changes above still go ahead, because the MVP's own progression and dashboard need them. Everything marked "After the MVP" waits.

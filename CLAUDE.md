@@ -19,8 +19,8 @@ rule-based 4-week starter plan (onboarding → `/api/generate-plan`; AI picks ar
 gym-diet-tracker/
 ├── app/                  # Next.js App Router pages
 │   ├── page.tsx          # Redirects to the plan (home for now)
-│   ├── plan/             # The 4-week plan
-│   ├── workouts/         # Workout routines + sessions
+│   ├── plan/             # Home: this week and the next session
+│   ├── workout/[week]/[position]/  # Guided workout: guide, set logging, swaps
 │   ├── diet/, goals/, progress/  # v1 screens, redirected to /plan in next.config.ts
 │   └── api/              # API route handlers
 ├── components/           # Reusable React components
@@ -29,10 +29,10 @@ gym-diet-tracker/
 ```
 
 ## Data Model (Supabase tables)
-- `routines` — saved workout templates (e.g. "Push Day")
+- `routines` — v1 templates. `save_program` still writes them, but no screen reads them
 - `routine_exercises` — exercises within a routine
-- `workout_sessions` — logged workout instances
-- `session_sets` — sets/reps/weight logged per session
+- `workout_sessions` — one per planned session (program, week, position), with that day's swaps
+- `session_sets` — logged sets, by library exercise id. `reps` counts whatever `measure` says
 - `meal_plans` — saved meal plan templates
 - `meal_plan_items` — individual meals in a plan
 - `meal_logs` — daily food entries

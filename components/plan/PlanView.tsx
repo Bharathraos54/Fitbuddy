@@ -1,21 +1,11 @@
 import { getExercise } from '@/lib/exercises/library'
-import type { Exercise } from '@/lib/exercises/types'
 import type { Days } from '@/lib/plans/answers'
 import { PLAN_TEXT, sessionMinutes, TRAINING_DAYS, type PlanType } from '@/lib/plans/engine'
-import type { Plan, PlannedExercise } from '@/lib/safety/plan-rules'
+import type { Plan } from '@/lib/safety/plan-rules'
+import { dose } from '@/lib/workouts/dose'
 import { HEADING } from '@/components/Screen'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-
-function dose(item: PlannedExercise, e: Exercise): string {
-  const range = `${item.target.min}–${item.target.max}`
-  if (e.measure === 'minutes') return `${range} minutes, at a pace where you can still talk`
-  const unit = e.measure === 'seconds' ? 'seconds' : 'reps'
-  const sets = `${item.sets} ${item.sets === 1 ? 'set' : 'sets'} of ${range} ${unit}${e.perSide ? ' each side' : ''}`
-  if (item.startKg === 0) return sets
-  const each = e.load.kind === 'weight' && e.load.perHand ? ' in each hand' : ''
-  return `${sets}, starting at ${item.startKg} kg${each}`
-}
 
 /** Week 1 in detail, then how the four weeks work. */
 export default function PlanView({ type, plan }: { type: PlanType; plan: Plan }) {

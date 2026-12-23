@@ -77,7 +77,7 @@ export type SaveInput = {
   type: PlanType
   source: PlanSource
   plan: Plan
-  /** The same sessions in the shape the current workout pages use, until M4 replaces them. */
+  /** The same sessions as routines. No screen reads these since M3; save_program still expects them. */
   routines: { name: string; exercises: RoutineExercise[] }[]
 }
 
@@ -93,7 +93,7 @@ function parseRestrictions(v: unknown): Restrictions | null {
 
 function toRoutineExercise(item: PlannedExercise): RoutineExercise {
   const e = getExercise(item.exerciseId)!
-  // The current logger only counts reps, so name the unit when it is something else.
+  // Routines only count reps, so name the unit when it is something else.
   const name = e.measure === 'reps' ? e.name : `${e.name} (${e.measure})`
   return { name, sets: item.sets, reps: item.target.min, kg: item.startKg }
 }

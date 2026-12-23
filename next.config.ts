@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
       { source: "/diet", destination: "/plan", permanent: false },
       { source: "/goals", destination: "/plan", permanent: false },
       { source: "/progress", destination: "/plan", permanent: false },
-      { source: "/workouts/:id", destination: "/workouts", permanent: false },
+      { source: "/workouts/:path*", destination: "/plan", permanent: false },
     ];
   },
 };

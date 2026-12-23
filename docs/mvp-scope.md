@@ -102,8 +102,8 @@ Everything that doesn't serve that job is out.
 
 1. **M1: Foundations.** Exercise library (schema, RepDB import, cues, video links) and the safety rules.
 2. **M2: Onboarding v2 and plan generation.** Guardrails, validation, fallback.
-3. **M3: Weekly plan view and exercise guide.** Includes swaps.
-4. **M4: Logger, progression and progress dashboard.**
+3. **M3: Weekly plan view, exercise guide and guided workout.** Includes swaps and set logging, moved up from M4 so "Start" never led to the old screens.
+4. **M4: "How did that feel?", progression and progress dashboard.**
 5. **M5: Polish and launch to testers.** Check users can only see their own data, tests for the safety and progression rules, clear error states, PWA install, analytics events (onboarding done, session done, W1/W4), preview deploy.
 6. **M6: Voice experiment** (P1).
 
