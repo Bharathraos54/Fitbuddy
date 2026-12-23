@@ -48,3 +48,12 @@ Changes: first-timers get at most 5 exercises with 3 sets of each main one (Bhar
 | heavier-gym | Yes | 10.5 s | $0.051 |
 
 All three weak spots are fixed. Side effects: home sessions grew from 45 to 50 minutes, and the AI plans are now close to the standard ones. We tuned on these 3 profiles, so they can't prove the prompt works for others.
+
+## First blind scores: Bharath, 2 pairs from the second look
+
+| Person | Picked | Why, in their words |
+|---|---|---|
+| home-basics | Standard | "5 sets each session and strength B suits home better as they are easier to do at home" |
+| heavier-gym | AI | "feels safe with less intense" than the other plan |
+
+One each, so no winner. We read "5 sets" as 5 exercises. Both reasons favour the simpler, gentler plan. The AI's reasons were hidden, because standard plans have none.
