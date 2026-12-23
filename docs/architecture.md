@@ -9,8 +9,9 @@
 | Layer | Part | Today | Later |
 |---|---|---|---|
 | Screens | Onboarding (`app/onboarding`) | Built | |
-| | My plan (`app/plan`) | Built: this week, the next session, the 4 weeks | Progress dashboard (M4) |
-| | Guided workout (`app/workout`) | Built: exercise guide, set logging, swaps for the day | "Easy / just right / hard" (M4) |
+| | My plan (`app/plan`) | Built: this week, the next session, the 4 weeks | |
+| | My progress (`app/progress`) | Built: weekly goal, 4-week goal, weights | Coaching messages |
+| | Guided workout (`app/workout`) | Built: exercise guide, set logging, swaps for the day, "How did that feel?" | |
 | | Weekly check-in | | New: accept a change or keep the plan |
 | Server | Build a plan (`api/generate-plan`) | Built: saves nothing | |
 | | Save a plan (`api/programs`) | Built: checks everything again, then saves all or nothing | |
@@ -20,7 +21,7 @@
 | | Plan engine (`lib/plans/engine.ts`) | Built | |
 | | Plan checks (`lib/safety/plan-rules.ts`) | Built for a first plan | Also check changed plans |
 | | Safe swaps (`safeSwaps` in the same file) | Built, used by the guided workout | Used by the agent |
-| | Progression | | New: when to add weight (M4) |
+| | Progression (`lib/workouts/progression.ts`) | Built: when to add weight, and why | Trainer review |
 | Services | Claude (`lib/plans/ai-client.ts`) | One call, picks exercises. Works, but switched off | Second call for the weekly review |
 | | Supabase | Accounts, plans, limits, logs | Plan change history |
 | | Vercel | Hosts the app | |
@@ -84,11 +85,11 @@ flowchart TD
 |---|---|---|
 | **M3, done** | Weekly view and swaps | People need to follow the plan before we can adapt it |
 | **M3, done** | Save an exercise ID with each set | A renamed exercise keeps its history |
-| **M4** | Save easy / just right / hard | It's the main signal, and nothing records it today |
+| **M4, done** | Save easy / just right / hard | It's the main signal |
 | **M3, done** | Save the unit: reps, seconds or minutes | A 30-second plank is not 30 reps |
 | **M3, done** | Keep workouts linked to the plan they came from | Old workouts still make sense after a new plan |
-| **M4** | Progression rules | They create the list of safe changes |
-| **M4** | A second mode for the plan checks | They cap weights at beginner starting levels, so a heavier plan would be rejected |
+| **M4, done** | Progression rules | They create the list of safe changes |
+| **After the MVP** | A second mode for the plan checks | Not needed in M4: heavier weights are suggested from the logs, and the saved plan never changes. The coach will change plans, so it will need this |
 | **After the MVP** | Plan change history | To show why the plan changed, undo it, and measure what helps |
 | **After the MVP** | Weekly review, check-in screen, usage cap | The agent itself |
 | **After the MVP** | Test set of example weeks | To know the AI beats the rules on their own before we switch it on |
@@ -98,4 +99,4 @@ flowchart TD
 
 ## 5. Decision
 
-**23 Dec 2026: the weekly coach comes after the first version (the MVP), at a time Bharath will confirm.** The [locked scope](mvp-scope.md) doesn't change. The M4 changes above still go ahead, because the MVP's own progression and dashboard need them. Everything marked "After the MVP" waits.
+**23 Dec 2026: the weekly coach comes after the first version (the MVP), at a time Bharath will confirm.** The [locked scope](mvp-scope.md) doesn't change. Everything marked "After the MVP" waits.

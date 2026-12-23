@@ -5,6 +5,7 @@ import { PRIMARY_BUTTON, TEXT_BUTTON } from '@/components/Screen'
 import type { Exercise } from '@/lib/exercises/types'
 import type { PlannedExercise } from '@/lib/safety/plan-rules'
 import { inEachHand } from '@/lib/workouts/dose'
+import type { NextStep } from '@/lib/workouts/progression'
 import type { LoggedSet } from '@/lib/workouts/session'
 
 const UNITS = { reps: ['rep', 'reps'], seconds: ['second', 'seconds'], minutes: ['minute', 'minutes'] } as const
@@ -19,17 +20,18 @@ type Props = {
   exercise: Exercise
   item: PlannedExercise
   sets: LoggedSet[]
-  /** What they lifted the last time they did this exercise on this plan. */
+  /** What to do today, worked out from the last time they did this exercise on this plan. */
+  today: NextStep
   last?: LoggedSet
   busy: boolean
   onLog: (set: LoggedSet) => void
   onUndo: (set: LoggedSet) => void
 }
 
-export default function SetLogger({ exercise, item, sets, last, busy, onLog, onUndo }: Props) {
+export default function SetLogger({ exercise, item, sets, today, last, busy, onLog, onUndo }: Props) {
   const newest = sets.at(-1)
-  const [amount, setAmount] = useState(newest?.reps ?? item.target.min)
-  const [kg, setKg] = useState(newest?.weight_kg ?? last?.weight_kg ?? item.startKg)
+  const [amount, setAmount] = useState(newest?.reps ?? today.amount)
+  const [kg, setKg] = useState(newest?.weight_kg ?? today.kg)
   const { load, measure } = exercise
   const done = sets.length >= item.sets
   const step = measure === 'seconds' ? 5 : 1
@@ -48,7 +50,12 @@ export default function SetLogger({ exercise, item, sets, last, busy, onLog, onU
       )}
       {!done && (
         <>
-          {last && !newest && <p className="text-sm text-muted">Last time: {describeSet(last, exercise)}</p>}
+          {last && !newest && (
+            <div className={`rounded-xl p-3 text-sm ${today.kind === 'up' ? 'bg-accent-soft text-accent-ink' : 'bg-paper'}`}>
+              <p className="font-semibold">{today.kind === 'up' ? 'Ready for more' : `Last time: ${describeSet(last, exercise)}`}</p>
+              {today.why && <p className="mt-1">{today.why}</p>}
+            </div>
+          )}
           <Stepper label={exercise.perSide ? `${cap(measure)} each side` : cap(measure)} value={amount} step={step} min={1} max={600} onChange={setAmount} />
           {load.kind === 'weight' && (
             <Stepper label={`Weight${inEachHand(exercise)} (kg)`} value={kg} step={load.stepKg} min={0} max={300} onChange={setKg} />

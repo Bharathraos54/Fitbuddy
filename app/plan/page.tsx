@@ -49,7 +49,7 @@ function Week({ program, workouts }: { program: Program; workouts: Workout[] }) 
       <div>
         <h1 className={`${HEADING} text-2xl`}>{next ? `Week ${week} of ${plan.weeks.length}` : 'You finished your 4 weeks'}</h1>
         <p className="mt-1 text-sm text-muted">
-          {next ? `${done} of ${sessions.length} sessions done this week` : `${finished.length} sessions done. That’s a real habit.`}
+          {next ? `${done} of ${sessions.length} sessions done` : `${finished.length} sessions done. That’s a real habit.`}
         </p>
         <div aria-hidden className="mt-3 flex gap-1.5">
           {sessions.map((_, i) => (
@@ -71,8 +71,8 @@ function Week({ program, workouts }: { program: Program; workouts: Workout[] }) 
         <Link href="/onboarding" className={PRIMARY_BUTTON}>Build my next plan</Link>
       )}
 
-      <section aria-label="This week">
-        <h2 className="mb-2 font-semibold">This week</h2>
+      <section aria-labelledby="sessions">
+        <h2 id="sessions" className="mb-2 font-semibold">Sessions in week {week}</h2>
         <ol className="divide-y divide-line rounded-2xl border border-line bg-white px-4">
           {sessions.map((s, i) => (
             <li key={i}>
@@ -90,6 +90,10 @@ function Week({ program, workouts }: { program: Program; workouts: Workout[] }) 
         </ol>
         <p className="mt-2 text-sm text-muted">Missed a day? Nothing is skipped. Your plan waits for you.</p>
       </section>
+
+      <Link href="/progress" className="flex min-h-14 items-center justify-between rounded-2xl border border-line bg-white px-4 font-semibold">
+        My progress <span aria-hidden className="text-accent">→</span>
+      </Link>
 
       <details className="group rounded-2xl border border-line bg-white">
         <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between px-4 font-semibold [&::-webkit-details-marker]:hidden">

@@ -11,7 +11,6 @@ rule-based 4-week starter plan (onboarding → `/api/generate-plan`; AI picks ar
 - **Database:** Supabase (PostgreSQL)
 - **Auth:** Supabase Auth
 - **Food data:** Open Food Facts API (free, no key needed)
-- **Charts:** Recharts
 - **Deployment:** Vercel (when ready)
 
 ## Project Structure
@@ -21,7 +20,8 @@ gym-diet-tracker/
 │   ├── page.tsx          # Redirects to the plan (home for now)
 │   ├── plan/             # Home: this week and the next session
 │   ├── workout/[week]/[position]/  # Guided workout: guide, set logging, swaps
-│   ├── diet/, goals/, progress/  # v1 screens, redirected to /plan in next.config.ts
+│   ├── progress/         # Dashboard: weekly goal, 4-week goal, weights
+│   ├── diet/             # v1 screen, redirected to /plan in next.config.ts
 │   └── api/              # API route handlers
 ├── components/           # Reusable React components
 ├── lib/                  # Supabase client + utilities
@@ -29,19 +29,21 @@ gym-diet-tracker/
 ```
 
 ## Data Model (Supabase tables)
-- `routines` — v1 templates. `save_program` still writes them, but no screen reads them
+- `routines` — v1 templates. Nothing reads or writes them now
 - `routine_exercises` — exercises within a routine
 - `workout_sessions` — one per planned session (program, week, position), with that day's swaps
-- `session_sets` — logged sets, by library exercise id. `reps` counts whatever `measure` says
+- `session_sets` — logged sets, by library exercise id. `reps` counts whatever `measure` says. `feel` is easy, right or hard; the last set's value counts
 - `meal_plans` — saved meal plan templates
 - `meal_plan_items` — individual meals in a plan
 - `meal_logs` — daily food entries
-- `strength_goals` — target weight per exercise
+- `strength_goals` — v1, unused
 - `workout_freq_goals` — target days per week
 - `user_profiles` — goal, days, place, start level, age, height, weight + `onboarding_completed`
 - `programs` — the 4-week plan (jsonb, checked by `lib/safety/plan-rules.ts`)
 - `health_limits` — sensitive: what a plan must avoid. Never store or log raw health answers, or send them to the AI
 - `ai_usage` — daily cap on AI plans
+
+When to add weight is worked out by `lib/workouts/progression.ts`, never stored in the plan.
 
 Schema and RLS policies live in `supabase/schema.sql`, then `supabase/migrations/` in order.
 

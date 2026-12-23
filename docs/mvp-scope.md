@@ -53,10 +53,12 @@ Everything that doesn't serve that job is out.
    - Double progression: hit the top of the rep range on all sets for 2 sessions running, or for 1 session rated "easy", then the weight goes up by the smallest step.
    - It always shows why, e.g. "You hit 3×12 at 20 kg twice. Try 22.5 kg."
    - Marking "hard" holds the weight.
+   - Two cautious additions (M4, for the trainer to review): gentle plans never suggest a heavier weight, and nobody is told to go up after a break of more than 3 weeks.
 7. **Progress dashboard**: reports whether the user is meeting their goals.
    - This week: sessions done against the weekly goal (e.g. 2 of 3), with goal met, sessions to go, or missed by.
    - 4-week goal: total sessions against the target (weekly goal × 4), a bar per week, and how many weekly goals were met.
    - Weights: start → now for each lift.
+   - Weeks are 7 days long and start with the first finished workout, so nobody starts behind.
    - Weekly, not daily, so rest days never count against the user.
 8. **No paywall.** The whole MVP is free.
 

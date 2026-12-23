@@ -205,7 +205,7 @@ test('saving accepts a real draft and rejects a tampered one', async () => {
   const parsed = parseSave(save)
   assert.ok(parsed)
   assert.equal(parsed.primaryGoal, 'build_muscle')
-  assert.ok(parsed.routines.length >= 2 && parsed.routines.every(r => r.exercises.length >= 3))
+  assert.ok(!('routines' in parsed))
 
   const tamper = (change: (s: typeof save) => void) => {
     const copy = structuredClone(save)

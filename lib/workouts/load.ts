@@ -1,7 +1,9 @@
+import { getExercise } from '@/lib/exercises/library'
 import type { Level, Place, StressArea } from '@/lib/exercises/types'
 import type { PlanType } from '@/lib/plans/engine'
 import type { Plan, PlanContext } from '@/lib/safety/plan-rules'
 import type { createClient } from '@/lib/supabase-server'
+import { pastByExercise, type Past, type SavedSet } from './progression'
 import { plannedSession, workoutItems, type LoggedSet, type Workout } from './session'
 
 type Db = Awaited<ReturnType<typeof createClient>>
@@ -59,12 +61,27 @@ export async function loadSets(db: Db, workoutId: string): Promise<LoggedSet[]> 
   const sets = ok(
     await db
       .from('session_sets')
-      .select('exercise_id, set_number, reps, weight_kg')
+      .select('exercise_id, set_number, reps, weight_kg, feel')
       .eq('session_id', workoutId)
       .order('set_number')
       .returns<LoggedSet[]>()
   )
   return sets ?? []
+}
+
+/** What they did in these workouts, by exercise. Fails loudly, so nobody is sent back to a starting weight by mistake. */
+export async function loadPast(db: Db, program: Program, workouts: Workout[], ctx: PlanContext | null): Promise<Record<string, Past[]>> {
+  const ids = workouts.filter(w => w.completed_at).map(w => w.id)
+  if (ids.length === 0) return {}
+  const sets = ok(
+    await db
+      .from('session_sets')
+      .select('session_id, exercise_id, set_number, reps, weight_kg, feel')
+      .in('session_id', ids)
+      .order('set_number')
+      .returns<SavedSet[]>()
+  )
+  return pastByExercise(workouts, sets ?? [], program.plan_type, ctx?.restrictions.gentle ?? false, getExercise)
 }
 
 /** An unfinished workout from the current plan, ready to change. Null if it isn't one. */

@@ -1,6 +1,5 @@
-import { getExercise } from '../exercises/library.ts'
 import type { Level, Place, StressArea } from '../exercises/types.ts'
-import { checkPlan, type Plan, type PlannedExercise } from '../safety/plan-rules.ts'
+import { checkPlan, type Plan } from '../safety/plan-rules.ts'
 import { screen, type Restrictions } from '../safety/screening.ts'
 import type { PickExercises } from './ai.ts'
 import { DAYS, GOALS, isObject, levelFrom, oneOf, PLACES, type Days, type Goal, type OnboardingAnswers } from './answers.ts'
@@ -66,7 +65,6 @@ export async function createDraft(answers: OnboardingAnswers, pick?: PickExercis
 const PRIMARY_GOAL: Record<Goal, string> = { muscle: 'build_muscle', fat: 'lose_weight', fit: 'stay_healthy' }
 const AREAS: StressArea[] = ['knee', 'lower_back', 'shoulder', 'wrist']
 
-type RoutineExercise = { name: string; sets: number; reps: number; kg: number }
 export type SaveInput = {
   primaryGoal: string
   days: Days
@@ -77,8 +75,6 @@ export type SaveInput = {
   type: PlanType
   source: PlanSource
   plan: Plan
-  /** The same sessions as routines. No screen reads these since M3; save_program still expects them. */
-  routines: { name: string; exercises: RoutineExercise[] }[]
 }
 
 function parseRestrictions(v: unknown): Restrictions | null {
@@ -89,13 +85,6 @@ function parseRestrictions(v: unknown): Restrictions | null {
   // screen() makes every limited plan gentle, so anything else did not come from us.
   if (!gentle && (avoidStress.length > 0 || avoidLyingFlat || avoidStaticHolds)) return null
   return { gentle, avoidStress: [...new Set(avoidStress)], avoidLyingFlat, avoidStaticHolds }
-}
-
-function toRoutineExercise(item: PlannedExercise): RoutineExercise {
-  const e = getExercise(item.exerciseId)!
-  // Routines only count reps, so name the unit when it is something else.
-  const name = e.measure === 'reps' ? e.name : `${e.name} (${e.measure})`
-  return { name, sets: item.sets, reps: item.target.min, kg: item.startKg }
 }
 
 /** The browser sends the draft back, so nothing in it is trusted: the plan is checked again in full. */
@@ -116,9 +105,6 @@ export function parseSave(input: unknown): SaveInput | null {
   const checked = checkPlan(option.plan, { place, level, daysPerWeek: days, restrictions })
   if (!checked.ok) return null
 
-  // Weeks 1 and 2 together contain every session in the plan.
-  const sessions = checked.plan.weeks.slice(0, 2).flatMap(w => w.sessions)
-  const unique = sessions.filter((s, i) => sessions.findIndex(other => other.name === s.name) === i)
   return {
     primaryGoal: PRIMARY_GOAL[goal],
     days,
@@ -129,6 +115,5 @@ export function parseSave(input: unknown): SaveInput | null {
     type,
     source: option.source,
     plan: checked.plan,
-    routines: unique.map(s => ({ name: s.name, exercises: s.exercises.map(toRoutineExercise) })),
   }
 }

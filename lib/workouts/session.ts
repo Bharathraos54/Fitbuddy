@@ -2,6 +2,7 @@ import { getExercise } from '../exercises/library.ts'
 import type { Exercise } from '../exercises/types.ts'
 import { isObject } from '../plans/answers.ts'
 import { prescribe, type PlanType } from '../plans/engine.ts'
+import type { Feel } from './progression.ts'
 import { isAllowed, safeSwaps, type Plan, type PlanContext, type PlannedExercise, type PlannedSession, type SafeSwap } from '../safety/plan-rules.ts'
 
 // The rules behind the weekly view and the guided workout. No database or screen code here.
@@ -11,7 +12,7 @@ export type Slot = { week: number; position: number }
 /** Planned exercise id -> the one done instead, for one session. */
 export type Swaps = Record<string, string>
 export type Workout = Slot & { id: string; completed_at: string | null; swaps: Swaps }
-export type LoggedSet = { exercise_id: string; set_number: number; reps: number; weight_kg: number }
+export type LoggedSet = { exercise_id: string; set_number: number; reps: number; weight_kg: number; feel?: Feel | null }
 
 export type SwapOption = { kind: SafeSwap['kind'] | 'planned'; id: string; name: string }
 export type WorkoutItem = { plannedId: string; item: PlannedExercise; options: SwapOption[] }

@@ -5,8 +5,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/diet", destination: "/plan", permanent: false },
-      { source: "/goals", destination: "/plan", permanent: false },
-      { source: "/progress", destination: "/plan", permanent: false },
+      { source: "/goals", destination: "/progress", permanent: false },
       { source: "/workouts/:path*", destination: "/plan", permanent: false },
     ];
   },

@@ -5,10 +5,13 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { HEADING, PRIMARY_BUTTON, TEXT_BUTTON } from '@/components/Screen'
 import { getExercise } from '@/lib/exercises/library'
+import type { Exercise } from '@/lib/exercises/types'
 import { STOP_MESSAGE } from '@/lib/safety/screening'
-import { dose } from '@/lib/workouts/dose'
+import { dose, inEachHand } from '@/lib/workouts/dose'
+import { feelOf, nextStep, type Feel, type NextStep, type Past } from '@/lib/workouts/progression'
 import type { LoggedSet, Slot, SwapOption, WorkoutItem } from '@/lib/workouts/session'
 import { Cues, Drawings, MoreHelp, Video, type Drawing } from './ExerciseGuide'
+import FeelPicker from './Feel'
 import SetLogger, { describeSet } from './SetLogger'
 
 const SWAP_TEXT: Record<SwapOption['kind'], string> = {
@@ -28,11 +31,16 @@ type Props = {
   completed: boolean
   items: WorkoutItem[]
   savedSets: LoggedSet[]
-  last: Record<string, LoggedSet>
+  /** Earlier finished sessions by exercise, newest first. */
+  past: Record<string, Past[]>
+  mayGoUp: boolean
+  now: string
+  /** False when they have finished another workout since this one, so "next time" is out of date. */
+  isLatest: boolean
   drawings: Record<string, Drawing>
 }
 
-export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, completed, items, savedSets, last, drawings }: Props) {
+export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, completed, items, savedSets, past, mayGoUp, now, isLatest, drawings }: Props) {
   const router = useRouter()
   const pathname = usePathname()
   // The open exercise is in the address, so the phone's back button goes to the list, not out of the workout.
@@ -47,6 +55,14 @@ export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, co
   const setsFor = (i: WorkoutItem) => sets.filter(s => s.exercise_id === i.item.exerciseId)
   const isDone = (i: WorkoutItem) => setsFor(i).length >= i.item.sets
   const doneCount = items.filter(isDone).length
+
+  const step = (i: WorkoutItem, sessions: Past[]): NextStep =>
+    nextStep(getExercise(i.item.exerciseId)!, i.item, sessions, { mayGoUp, now, harder: i.options.find(o => o.kind === 'harder')?.name })
+  const pastFor = (i: WorkoutItem) => past[i.item.exerciseId] ?? []
+  /** What we'd suggest today, and what we'd suggest next time if today ended now. */
+  const today = (i: WorkoutItem) => step(i, pastFor(i))
+  const nextTime = (i: WorkoutItem) => step(i, [{ at: now, sets: setsFor(i), setsPlanned: i.item.sets }, ...pastFor(i)])
+  const doseFor = (i: WorkoutItem) => dose(i.item, getExercise(i.item.exerciseId)!, pastFor(i).length > 0 ? today(i).kg : undefined)
 
   function open(i: number | null) {
     setError('')
@@ -82,6 +98,9 @@ export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, co
     const body = { exerciseId: set.exercise_id, setNumber: set.set_number }
     if (await send('DELETE', `/${workoutId}/sets`, body)) setSets(all => all.filter(s => s.exercise_id !== set.exercise_id || s.set_number !== set.set_number))
   }
+  async function rate(exerciseId: string, feel: Feel) {
+    if (await send('POST', `/${workoutId}/feel`, { exerciseId, feel })) setSets(all => all.map(s => (s.exercise_id === exerciseId ? { ...s, feel } : s)))
+  }
   async function swap(plannedId: string, toId: string) {
     if (await send('POST', `/${workoutId}/swap`, { plannedId, toId })) startRefresh(() => router.refresh())
   }
@@ -108,7 +127,7 @@ export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, co
         <main key={exercise.id} className="flex-1 space-y-5 pt-1 pb-8">
           <div>
             <h1 className={`${HEADING} text-2xl`}>{exercise.name}</h1>
-            <p className="mt-1">{dose(entry.item, exercise)}</p>
+            <p className="mt-1">{doseFor(entry)}</p>
             <p className="text-sm text-muted">{exercise.equipment}</p>
           </div>
           <Drawings exercise={exercise} drawing={drawings[exercise.id]} />
@@ -116,7 +135,9 @@ export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, co
           {alert}
           {workoutId && !completed && (
             <>
-              <SetLogger exercise={exercise} item={entry.item} sets={logged} last={last[exercise.id]} busy={busy} onLog={log} onUndo={undo} />
+              <SetLogger exercise={exercise} item={entry.item} sets={logged} today={today(entry)} last={pastFor(entry)[0]?.sets.at(-1)} busy={busy} onLog={log} onUndo={undo} />
+              {isDone(entry) && <FeelPicker value={feelOf(logged)} busy={busy} onPick={feel => rate(exercise.id, feel)} />}
+              {isDone(entry) && feelOf(logged) && <NextTime step={nextTime(entry)} exercise={exercise} />}
               {isDone(entry) &&
                 (nextIndex >= 0 ? (
                   <button type="button" onClick={() => open(nextIndex)} className={PRIMARY_BUTTON}>
@@ -146,6 +167,7 @@ export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, co
     )
   }
 
+  const ready = completed ? items.filter(i => setsFor(i).length > 0 && nextTime(i).kind === 'up') : []
   const firstOpen = items.findIndex(i => !isDone(i))
   return (
     <>
@@ -183,7 +205,7 @@ export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, co
                 <button type="button" onClick={() => open(n)} className="flex min-h-16 w-full items-center justify-between gap-3 py-3 text-left">
                   <span>
                     <span className="block font-semibold">{e.name}</span>
-                    <span className="text-sm text-muted">{completed && logged.length > 0 ? logged.map(s => describeSet(s, e)).join(', ') : dose(i.item, e)}</span>
+                    <span className="text-sm text-muted">{completed && logged.length > 0 ? logged.map(s => describeSet(s, e)).join(', ') : doseFor(i)}</span>
                   </span>
                   <span className={`flex-none text-sm font-semibold ${isDone(i) ? 'text-green-800' : 'text-accent'}`}>
                     {isDone(i) ? '✓ Done' : logged.length > 0 ? `${logged.length} of ${i.item.sets}` : completed ? 'Skipped' : 'How to'}
@@ -196,7 +218,20 @@ export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, co
 
         {alert}
         {completed ? (
-          <Link href="/plan" className={PRIMARY_BUTTON}>Back to my plan</Link>
+          <>
+            {isLatest && ready.length > 0 && (
+              <section className="rounded-2xl bg-accent-soft p-4 text-sm text-accent-ink">
+                <h2 className="font-semibold">Ready for more next time</h2>
+                <ul className="mt-1 space-y-2">
+                  {ready.map(i => (
+                    <li key={i.plannedId}><strong>{getExercise(i.item.exerciseId)!.name}:</strong> {nextTime(i).why}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <Link href="/plan" className={PRIMARY_BUTTON}>Back to my plan</Link>
+            <Link href="/progress" className={`${TEXT_BUTTON} flex items-center justify-center`}>See my progress</Link>
+          </>
         ) : !workoutId ? (
           <button type="button" disabled={busy} onClick={start} className={PRIMARY_BUTTON}>{busy ? 'Starting…' : 'Start workout'}</button>
         ) : (
@@ -216,5 +251,15 @@ export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, co
         <p className="text-sm text-muted">{STOP_MESSAGE}</p>
       </main>
     </>
+  )
+}
+
+function NextTime({ step, exercise }: { step: NextStep; exercise: Exercise }) {
+  const amount = exercise.load.kind === 'weight' ? `${step.kg} kg${inEachHand(exercise)}` : null
+  return (
+    <section role="status" className={`rounded-2xl p-4 text-sm ${step.kind === 'up' ? 'bg-accent-soft text-accent-ink' : 'border border-line bg-white'}`}>
+      <h2 className="font-semibold">{step.kind === 'up' ? 'Ready for more' : 'Next time'}{amount && `: ${amount}`}</h2>
+      <p className="mt-1">{step.why}</p>
+    </section>
   )
 }
