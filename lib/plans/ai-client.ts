@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { planSchema, SYSTEM_PROMPT, userPrompt, writePlan, type PlanInput } from './ai.ts'
-import type { Plan } from '../safety/plan-rules.ts'
+import { aiTask, writePlan, type PlanInput } from './ai.ts'
+import type { Written } from './ai-shared.ts'
 
 /** People are waiting. Past this, retry included, they get the standard plan. */
 const TIMEOUT_MS = 25_000
@@ -10,10 +10,11 @@ export async function writeWithClaude(
   input: PlanInput,
   /** For evals: see each raw answer and what it cost. */
   onAnswer?: (response: Anthropic.Message) => void
-): Promise<Plan | null> {
+): Promise<Written | null> {
+  const { system, user, schema } = aiTask(input)
   const client = new Anthropic()
   const deadline = Date.now() + TIMEOUT_MS
-  const messages: Anthropic.MessageParam[] = [{ role: 'user', content: userPrompt(input) }]
+  const messages: Anthropic.MessageParam[] = [{ role: 'user', content: user }]
 
   return writePlan(input, async retry => {
     if (retry) messages.push({ role: 'user', content: retry })
@@ -24,8 +25,8 @@ export async function writeWithClaude(
       {
         model: 'claude-opus-5-6',
         max_tokens: 8000,
-        system: SYSTEM_PROMPT,
-        output_config: { effort: 'medium', format: { type: 'json_schema', schema: planSchema(input) } },
+        system,
+        output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
         messages,
       },
       { timeout, maxRetries: 0 }

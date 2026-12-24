@@ -34,13 +34,15 @@ type Props = {
   /** Earlier finished sessions by exercise, newest first. */
   past: Record<string, Past[]>
   mayGoUp: boolean
+  /** They have trained before, so they may know their usual weights. */
+  experienced: boolean
   now: string
   /** False when they have finished another workout since this one, so "next time" is out of date. */
   isLatest: boolean
   drawings: Record<string, Drawing>
 }
 
-export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, completed, items, savedSets, past, mayGoUp, now, isLatest, drawings }: Props) {
+export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, completed, items, savedSets, past, mayGoUp, experienced, now, isLatest, drawings }: Props) {
   const router = useRouter()
   const pathname = usePathname()
   // The open exercise is in the address, so the phone's back button goes to the list, not out of the workout.
@@ -57,7 +59,7 @@ export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, co
   const doneCount = items.filter(isDone).length
 
   const step = (i: WorkoutItem, sessions: Past[]): NextStep =>
-    nextStep(getExercise(i.item.exerciseId)!, i.item, sessions, { mayGoUp, now, harder: i.options.find(o => o.kind === 'harder')?.name })
+    nextStep(getExercise(i.item.exerciseId)!, i.item, sessions, { mayGoUp, now, experienced, harder: i.options.find(o => o.kind === 'harder')?.name })
   const pastFor = (i: WorkoutItem) => past[i.item.exerciseId] ?? []
   /** What we'd suggest today, and what we'd suggest next time if today ended now. */
   const today = (i: WorkoutItem) => step(i, pastFor(i))

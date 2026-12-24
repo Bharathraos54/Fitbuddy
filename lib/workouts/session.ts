@@ -2,6 +2,7 @@ import { getExercise } from '../exercises/library.ts'
 import type { Exercise } from '../exercises/types.ts'
 import { isObject } from '../plans/answers.ts'
 import { prescribe, type PlanType } from '../plans/engine.ts'
+import { startWeight } from '../plans/weights.ts'
 import type { Feel } from './progression.ts'
 import { isAllowed, safeSwaps, type Plan, type PlanContext, type PlannedExercise, type PlannedSession, type SafeSwap } from '../safety/plan-rules.ts'
 
@@ -76,7 +77,7 @@ export function workoutItems(
     const swapped = getExercise(swaps[planned.exerciseId] ?? '')
     if (!ctx || !swapped || used.has(swapped.id) || !isAllowed(swapped, ctx)) return planned
     used.add(swapped.id)
-    return swappedItem(planned, swapped, type, ctx.restrictions.gentle, slot.week)
+    return { ...swappedItem(planned, swapped, type, ctx.restrictions.gentle, slot.week), startKg: startWeight(swapped, ctx.start ?? 'light') }
   })
 
   return session.exercises.map((planned, i) => {

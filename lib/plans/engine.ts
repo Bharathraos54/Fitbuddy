@@ -16,7 +16,13 @@ import type { BodyEffects } from './body.ts'
 // plan instead (see ai.ts). Weights and the schedule always come from here.
 
 export const PLAN_TYPES = ['full', 'cardio', 'short'] as const
-export type PlanType = (typeof PLAN_TYPES)[number]
+/** Plans for beginners. */
+export type StandardType = (typeof PLAN_TYPES)[number]
+/** Plans for people who have trained before. See splits.ts. */
+export const SPLIT_TYPES = ['full_split', 'upper_lower', 'push_pull_legs', 'muscle_pairs'] as const
+export type SplitType = (typeof SPLIT_TYPES)[number]
+export type PlanType = StandardType | SplitType
+export const isSplit = (type: PlanType): type is SplitType => (SPLIT_TYPES as readonly PlanType[]).includes(type)
 
 export const PLAN_TEXT: Record<PlanType, { title: string; summary: string; goodIf: string; tradeOff: string }> = {
   full: {
@@ -36,6 +42,30 @@ export const PLAN_TEXT: Record<PlanType, { title: string; summary: string; goodI
     summary: 'Fewer exercises each visit, covering your whole body over the week.',
     goodIf: 'you are pressed for time or want a gentler start.',
     tradeOff: 'fewer exercises each visit.',
+  },
+  full_split: {
+    title: 'Full body, every visit',
+    summary: 'Each session trains your legs, upper body and back, with different exercises each day.',
+    goodIf: 'you sometimes miss a day.',
+    tradeOff: 'less time on any one muscle.',
+  },
+  upper_lower: {
+    title: 'Upper / lower',
+    summary: 'Upper-body days and leg days, taking turns.',
+    goodIf: 'you want a balanced week that is easy to remember.',
+    tradeOff: 'whole days on legs, which can feel tough at first.',
+  },
+  push_pull_legs: {
+    title: 'Push / pull / legs',
+    summary: 'Push is chest, shoulders and triceps. Pull is back and biceps. Legs get their own day.',
+    goodIf: 'you like each visit to have a clear focus.',
+    tradeOff: 'miss a day and those muscles wait longer.',
+  },
+  muscle_pairs: {
+    title: 'Muscle pairs',
+    summary: 'Two or three muscles each visit, such as chest and triceps, or back and biceps.',
+    goodIf: 'you enjoy working a couple of muscles hard.',
+    tradeOff: 'most muscles get one main session a week.',
   },
 }
 
@@ -183,7 +213,7 @@ function templateFill(slots: Slot[], suitable: Exercise[], count: number, suppor
 // ─── Plans ───────────────────────────────────────────────────
 
 /** S = strength (alternates A, B), C = cardio. */
-export function schedule(type: PlanType, days: number): ('S' | 'C')[] {
+export function schedule(type: StandardType, days: number): ('S' | 'C')[] {
   const strengthFirst: Record<number, string> = { 2: 'SS', 3: 'SSS', 4: 'SSSC' }
   const mixed: Record<number, string> = { 2: 'SC', 3: 'SCS', 4: 'SCSC' }
   return [...((type === 'cardio' ? mixed : strengthFirst)[days] ?? '')] as ('S' | 'C')[]
@@ -208,7 +238,7 @@ export type SessionKey = keyof typeof SESSION_NAMES
 export const LIGHT_WEEK_SETS = LIMITS.sets.gentleMax
 
 /** Repeats the sessions over the 4 weeks. A and B take turns. */
-export function repeatSessions(type: PlanType, days: number, exercises: (key: SessionKey, week: number) => PlannedExercise[]): Plan {
+export function repeatSessions(type: StandardType, days: number, exercises: (key: SessionKey, week: number) => PlannedExercise[]): Plan {
   let strengthCount = 0
   return {
     weeks: Array.from({ length: LIMITS.weeks }, (_, week) => ({
@@ -221,7 +251,7 @@ export function repeatSessions(type: PlanType, days: number, exercises: (key: Se
 }
 
 /** Null when there are too few suitable exercises, or a check fails. Callers must not force it. */
-export function buildPlan(type: PlanType, ctx: PlanContext, supported = false): Plan | null {
+export function buildPlan(type: StandardType, ctx: PlanContext, supported = false): Plan | null {
   const { gentle } = ctx.restrictions
   const allowed = allowedExercises(ctx)
   const strength = (letter: 'A' | 'B') => {
@@ -236,7 +266,7 @@ export function buildPlan(type: PlanType, ctx: PlanContext, supported = false): 
   return checked.ok ? checked.plan : null
 }
 
-export function recommend(goal: Goal, days: Days, gentle: boolean, underweight = false): { type: PlanType; reason: string } {
+export function recommend(goal: Goal, days: Days, gentle: boolean, underweight = false): { type: StandardType; reason: string } {
   if (gentle) {
     return {
       type: 'short',
@@ -268,11 +298,11 @@ export function buildOptions(
   goal: Goal,
   ctx: PlanContext,
   body?: BodyEffects
-): { reason: string; options: PlanOption[] } | null {
+): { reason: string; options: (PlanOption & { type: StandardType })[] } | null {
   const { gentle } = ctx.restrictions
   const { type, reason } = recommend(goal, ctx.daysPerWeek as Days, gentle, body?.underweight)
   const types = gentle ? [type] : [type, ...PLAN_TYPES.filter(t => t !== type && !(body?.underweight && t === 'cardio'))]
-  const options = types.flatMap((t): PlanOption[] => {
+  const options = types.flatMap((t): (PlanOption & { type: StandardType })[] => {
     const plan = buildPlan(t, ctx, body?.supported)
     return plan ? [{ type: t, source: 'template', plan }] : []
   })

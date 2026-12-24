@@ -26,8 +26,17 @@ export const ABILITY_BANDS: Record<keyof Ability, [string, string, string, strin
   plank: ['0–10 s', '10–30 s', '30–60 s', '60 s+'],
 }
 
+/** "some": a few months to a year, on and off, and knows the main exercises. */
+export const EXPERIENCES = ['new', 'some'] as const
+export type Experience = (typeof EXPERIENCES)[number]
+/** Only used for starting weights. See weights.ts. */
+export const SEXES = ['female', 'male', 'not_said'] as const
+export type Sex = (typeof SEXES)[number]
+
 export type OnboardingAnswers = {
   goal: Goal
+  experience: Experience
+  sex: Sex
   ability: Ability
   days: Days
   place: Place
@@ -51,9 +60,10 @@ const isBand = (v: unknown): v is Band => oneOf([0, 1, 2, 3], v)
 
 export function parseAnswers(input: unknown): OnboardingAnswers | null {
   if (!isObject(input) || !isObject(input.ability) || !isObject(input.health)) return null
-  const { goal, days, place, ability, health } = input
+  const { goal, days, place, ability, health, experience, sex = 'not_said' } = input
   const { pushUps, squats, plank } = ability
   if (!oneOf(GOALS, goal) || !oneOf(DAYS, days) || !oneOf(PLACES, place)) return null
+  if (!oneOf(EXPERIENCES, experience) || !oneOf(SEXES, sex)) return null
   if (!isBand(pushUps) || !isBand(squats) || !isBand(plank)) return null
 
   const body = parseBody(input.body)
@@ -70,6 +80,8 @@ export function parseAnswers(input: unknown): OnboardingAnswers | null {
 
   return {
     goal,
+    experience,
+    sex,
     days,
     place,
     body,

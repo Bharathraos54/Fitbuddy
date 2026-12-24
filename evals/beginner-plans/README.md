@@ -59,3 +59,13 @@ All three weak spots are fixed. Side effects: home sessions grew from 45 to 50 m
 One each, so no winner. We read "5 sets" as 5 exercises. Both reasons favour the simpler, gentler plan. The AI's reasons were hidden, because standard plans have none.
 
 **What we changed after this:** every beginner gets at most 5 exercises, the AI can't give a reverse lunge at home below our strongest level, and the standard plan for a higher weight copies the gentler parts of the AI's version. Not yet run with the real AI.
+
+## Experienced people (24 Dec 2026)
+
+Five made-up people who have trained on and off are in `EXPERIENCED_PROFILES`. The AI chooses their split. Three were run, at about 34 cents in total.
+
+**Round 1: 1 of 3 passed, after a retry. The other two ran out of time while retrying.** All three first answers broke the same rule, and the rule was wrong: our code said a lateral raise or rear-shoulder fly could not be called "a smaller exercise". With that fixed, all four saved answers pass (rechecked for free).
+
+**Round 2: `on-off-fat-loss` only, to stay near the agreed cost. Passed first time**, in 18.4 seconds. The limit is 25, so a 4-day plan that needs a retry will probably fall back to the standard one.
+
+What to look at when scoring: the AI chose full body for both 3-day muscle profiles in round 1, where our own rules choose push / pull / legs. It uses 6 exercises where our standard plans use 5, and is 5 to 10 minutes longer. The note about missed days was reworded before round 2, and the 3-day profiles have not been run since.

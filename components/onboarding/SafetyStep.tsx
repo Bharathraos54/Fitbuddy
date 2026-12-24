@@ -51,7 +51,7 @@ export default function SafetyStep({ value, onChange }: { value: HealthForm; onC
     <div className="space-y-5">
       <div className="space-y-3 rounded-2xl border border-line bg-white p-4 text-sm text-muted">
         <p>Your answers decide which exercises to leave out. We use them once and don’t keep them. We
-          also use your age, height and weight, which we save in your profile.</p>
+          also use your age, sex, height and weight, which we save in your profile.</p>
         <p>
           From your health answers we only save what your plan must avoid, such as “no knee exercises”. It is deleted with your account. Until you save, the plan stays on this device for up to a day.
         </p>
@@ -66,7 +66,7 @@ export default function SafetyStep({ value, onChange }: { value: HealthForm; onC
         checked={value.consent}
         // Withdrawing consent clears every health answer straight away.
         onChange={() => onChange(value.consent ? EMPTY_HEALTH : { ...value, consent: true })}
-        label="I agree to FitBuddy using my health answers, age, height and weight to build my plan"
+        label="I agree to FitBuddy using my health answers, age, sex, height and weight to build my plan"
       />
 
       {value.consent && (

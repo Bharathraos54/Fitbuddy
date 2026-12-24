@@ -14,6 +14,7 @@ import {
   recommend,
   sessionMinutes,
   type PlanType,
+  type StandardType,
 } from '../lib/plans/engine.ts'
 import { REASON_KEYS, REASONS } from '../lib/exercises/reasons.ts'
 import { checkQuality } from '../lib/plans/quality.ts'
@@ -34,6 +35,8 @@ const context = (over: Partial<PlanContext> = {}): PlanContext => ({
 })
 const request = (over: object = {}, health: object = {}) => ({
   goal: 'muscle',
+  experience: 'new',
+  sex: 'not_said',
   days: 3,
   place: 'large_gym',
   body: { age: 30, heightCm: 170, weightKg: 65 },
@@ -170,7 +173,7 @@ type Answer = Record<'strengthA' | 'strengthB' | 'cardio', Item[]>
 
 /** A good answer, made from the standard plan. */
 function goodAnswer(i: PlanInput): Answer {
-  const plan = buildPlan(i.type, context({ place: i.place, level: i.level, daysPerWeek: i.days }), i.size === 'higher')!
+  const plan = buildPlan(i.type as StandardType, context({ place: i.place, level: i.level, daysPerWeek: i.days }), i.size === 'higher')!
   const sessions = plan.weeks.slice(1, 3).flatMap(w => w.sessions)
   const of = (name: string): Item[] =>
     (sessions.find(s => s.name === name)?.exercises ?? []).map(x => ({
@@ -293,7 +296,7 @@ test('an AI plan is recommended, can be saved, and never skips the checks', asyn
   const answers = parseAnswers(request())!
   const read = readPlan(JSON.stringify(goodAnswer(input())), input())
   assert.ok(read.ok)
-  const result = await createDraft(answers, async () => read.plan)
+  const result = await createDraft(answers, async () => read)
   assert.ok(result.outcome === 'ok')
   assert.deepEqual(result.draft.options.map(o => o.source), ['ai', 'template', 'template'])
   const saved = parseSave({ draft: result.draft, type: 'full' })
@@ -302,7 +305,7 @@ test('an AI plan is recommended, can be saved, and never skips the checks', asyn
 
   const unsafe = structuredClone(read.plan)
   unsafe.weeks[0].sessions[0].exercises[0].sets = 9
-  for (const write of [async () => unsafe, async () => null, async () => { throw new Error('timeout') }]) {
+  for (const write of [async () => ({ type: 'full' as const, plan: unsafe }), async () => null, async () => { throw new Error('timeout') }]) {
     const fallback = await createDraft(answers, write)
     assert.ok(fallback.outcome === 'ok' && fallback.draft.options.every(o => o.source === 'template'))
   }

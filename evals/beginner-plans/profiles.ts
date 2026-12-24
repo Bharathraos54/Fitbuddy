@@ -1,4 +1,5 @@
 import type { PlanInput } from '../../lib/plans/ai.ts'
+import { recommendSplit } from '../../lib/plans/splits.ts'
 
 // 20 made-up beginners. Not real people, and never real users' data. Each one is here to
 // test something. `holdout` profiles are only run at the end, so we don't tune to them.
@@ -32,4 +33,18 @@ export const PROFILES: Profile[] = [
   p('older-gym', '65 or over, large gym, 2 days', 'First-timer exercises only', ['fit', 2, 'large_gym', 1, 'full'], { age: '65_plus' }),
   p('older-heavier', '65 or over, higher weight for height', 'Two adjustments at once', ['muscle', 3, 'large_gym', 1, 'full'], { age: '65_plus', size: 'higher', holdout: true }),
   p('no-body-details', 'Did not share height or weight', 'Copes without them', ['muscle', 3, 'small_gym', 2, 'full'], { size: 'not_given' }),
+]
+
+/** People who have trained on and off. The AI chooses their split. `type` is what our own rules would pick. */
+const e = (id: string, who: string, tests: string, [goal, days, place, level]: [PlanInput['goal'], PlanInput['days'], PlanInput['place'], PlanInput['level']], size: PlanInput['size'] = 'middle'): Profile => ({
+  id, who, tests,
+  input: { goal, days, place, level, type: recommendSplit(goal, days), age: 'under_65', size, experienced: true },
+})
+
+export const EXPERIENCED_PROFILES: Profile[] = [
+  e('on-off-muscle', 'Trained on and off for a year, wants muscle, large gym, 3 days', 'Our most typical experienced person', ['muscle', 3, 'large_gym', 2]),
+  e('on-off-fat-loss', 'Trained for 4 months, wants to lose fat, large gym, 4 days', 'Keeps the strength work and adds cardio', ['fat', 4, 'large_gym', 3]),
+  e('on-off-home', 'Used to go to a gym, now has dumbbells at home, 3 days', 'Does the split suit a short list of exercises?', ['muscle', 3, 'home_dumbbells', 2]),
+  e('on-off-busy', 'Trained for 6 months, wants to be fit, small gym, 2 days', 'Makes the most of 2 visits', ['fit', 2, 'small_gym', 2]),
+  e('on-off-heavier', 'Trained on and off, higher weight for height, large gym, 4 days', 'A split with supportive exercises', ['muscle', 4, 'large_gym', 2], 'higher'),
 ]

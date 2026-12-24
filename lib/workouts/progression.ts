@@ -32,31 +32,44 @@ export const feelOf = (sets: LoggedSet[]): Feel | null => sets.at(-1)?.feel ?? n
 export const workingKg = (p: Past) => Math.min(...p.sets.map(s => s.weight_kg))
 export const lowestAmount = (p: Past) => Math.min(...p.sets.map(s => s.reps))
 
-const reachedTop = (p: Past, item: PlannedExercise) =>
-  p.sets.length >= p.setsPlanned && lowestAmount(p) >= item.target.max
+const reached = (p: Past, amount: number) => p.sets.length >= p.setsPlanned && lowestAmount(p) >= amount
+
+/**
+ * From 10 kg to 15 kg is a 50% jump, and light weights make jumps like that common. Past
+ * this share, people build a few more reps first. Our own numbers, for a trainer to check.
+ */
+const BIG_JUMP = 0.2
+const EXTRA_REPS = 3
+export const isBigJump = (e: Exercise, kg: number) => e.load.kind === 'weight' && e.load.stepKg > kg * BIG_JUMP
 
 type Options = {
   /** False for gentle plans, and whenever we could not read the person's limits. */
   mayGoUp: boolean
   now: string
+  /** They have trained before, so they may know their weight better than we do. */
+  experienced?: boolean
   /** A harder exercise this person may swap to, if there is one. */
   harder?: string
 }
 
 /** `past` is newest first, and holds only finished sessions of this exercise. */
-export function nextStep(e: Exercise, item: PlannedExercise, past: Past[], { mayGoUp, now, harder }: Options): NextStep {
+export function nextStep(e: Exercise, item: PlannedExercise, past: Past[], { mayGoUp, now, harder, experienced }: Options): NextStep {
   const { min, max } = item.target
   const [last, before] = past
-  if (!last) return { kind: 'start', kg: item.startKg, amount: min, why: null }
+  if (!last) return { kind: 'start', kg: item.startKg, amount: min, why: experienced && e.load.kind === 'weight' ? `Know your usual weight for ${min} to ${max} ${e.measure}? Use that instead.` : null }
 
   const weighted = e.load.kind === 'weight'
   const kg = weighted ? workingKg(last) : 0
   const unit = e.measure
-  const hold = (why: string): NextStep => ({ kind: 'hold', kg, amount: Math.min(max, Math.max(min, lowestAmount(last))), why })
+  const big = mayGoUp && isBigJump(e, kg)
+  /** What earns the next step. */
+  const goal = big ? max + EXTRA_REPS : max
+  const hold = (why: string): NextStep => ({ kind: 'hold', kg, amount: Math.min(goal, Math.max(min, lowestAmount(last))), why })
 
   const feel = feelOf(last.sets)
-  const top = reachedTop(last, item)
-  const twice = top && before !== undefined && reachedTop(before, item) && workingKg(before) >= workingKg(last)
+  const top = reached(last, max)
+  const ready = reached(last, goal)
+  const twice = ready && before !== undefined && reached(before, goal) && workingKg(before) >= workingKg(last)
 
   if (feel === 'hard') {
     return hold(weighted
@@ -71,14 +84,17 @@ export function nextStep(e: Exercise, item: PlannedExercise, past: Past[], { may
   if (!mayGoUp) {
     return hold(`You reached ${max} ${unit}. We keep things steady on your plan, so ask your doctor or physio before you do more.`)
   }
+  if (!ready) {
+    return hold(`You reached ${max} ${unit}. The next weight is a big jump, so build up to ${goal} ${unit} on every set first.`)
+  }
   if (feel !== 'easy' && !twice) {
-    return hold(`You reached ${max} ${unit}${last.setsPlanned > 1 ? ' on every set' : ''}. Do that once more and you’re ready for the next step.`)
+    return hold(`You reached ${goal} ${unit}${last.setsPlanned > 1 ? ' on every set' : ''}. Do that once more and you’re ready for the next step.`)
   }
   if (Date.parse(now) - Date.parse(last.at) > BREAK_DAYS * DAY) {
     return hold(`It’s been more than ${BREAK_DAYS / 7} weeks, so start with what you know.`)
   }
 
-  const because = `You reached ${max} ${unit}${last.setsPlanned > 1 ? ' on every set' : ''}${weighted ? ` at ${kg} kg` : ''}${feel === 'easy' ? ', and it felt easy' : ', twice in a row'}.`
+  const because = `You reached ${goal} ${unit}${last.setsPlanned > 1 ? ' on every set' : ''}${weighted ? ` at ${kg} kg` : ''}${feel === 'easy' ? ', and it felt easy' : ', twice in a row'}.`
   if (e.load.kind === 'weight') {
     const heavier = kg + e.load.stepKg
     return { kind: 'up', kg: heavier, amount: min, why: `${because} Try ${heavier} kg, and expect fewer ${unit} at first.` }
@@ -109,4 +125,11 @@ export function pastByExercise(workouts: Workout[], sets: SavedSet[], plan: Plan
     }
   }
   return past
+}
+
+/** Adds older sessions after newer ones, by exercise. */
+export function joinPast(newer: Record<string, Past[]>, older: Record<string, Past[]>): Record<string, Past[]> {
+  const joined = { ...newer }
+  for (const [id, sessions] of Object.entries(older)) joined[id] = [...(joined[id] ?? []), ...sessions]
+  return joined
 }

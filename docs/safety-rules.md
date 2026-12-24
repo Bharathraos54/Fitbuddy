@@ -21,7 +21,7 @@ This is stricter than the prototype, which offered a gentle plan straight away f
 ## 2. Every plan must pass these checks
 
 - Only exercises in our library that suit the person's place, level and health answers. Swaps go through the same check.
-- 4 weeks, 2 to 4 days a week, 3 to 6 exercises a session, 1 to 3 sets.
+- 4 weeks, 2 to 4 days a week, 3 to 6 exercises a session, 1 to 3 sets (up to 4 on a split plan).
 - Reps, seconds or minutes stay within each exercise's own range.
 - Starting weight stays under each exercise's day-one limit.
 - Weights never rise on a schedule. They go up only from what the person logs.
@@ -50,11 +50,35 @@ Age is required. Height and weight are optional. They are saved in the profile, 
 | BMI under 18.5 | No fat-loss plan. Strength instead, plus advice on when to see a GP |
 
 - 27.5 is the NHS obesity threshold for Asian, Black and Middle Eastern backgrounds (30 for most others). We use it for everyone because it only makes plans easier, and we don't ask about ethnicity.
-- **They do not change starting weights.** What someone can do is a better guide than their size, so weights start light for everyone.
+- **They do not change starting weights**, except that people aged 65 or over always get the lightest ones.
 - These rules hold whoever writes the plan. For an AI plan, code rejects exercises that hold up a lot of body weight when BMI is 27.5 or more and something more supportive does the same job.
 - We never show a BMI number or label. The AI writes no text, so it can't comment on anyone's body.
 
-## 5. What the AI may do (changed 23 Dec 2026, switched off)
+## 5. Experience, sex and starting weights (added 24 Dec 2026)
+
+**Who gets a split plan** (`lib/plans/splits.ts`): people who say they have trained before, are under 65, score above our starting level in the ability check, and have no health limits. Everyone else gets the beginner plans.
+
+- The sessions are fixed for each number of days. With 4 days, the last two are back to back and never share a main muscle.
+- Week 1 has at most 2 sets of each exercise. Week 2 is the full plan. Weeks 3 and 4 add one set to the first two big exercises, up to 4.
+- 4 to 6 exercises and 25 to 60 minutes a visit. From week 2, at least 6 sets a week each for legs, push and pull, with an upper limit for every muscle.
+
+**Sex changes starting weights and nothing else** (`lib/plans/weights.ts`). It is optional, and never sent to the AI.
+
+| Group | How the first weight is set | Leg press | Chest press |
+|---|---|---|---|
+| New woman, or prefer not to say | Our lightest weight | 20 kg | 10 kg |
+| New man | Lightest weight ÷ 0.65 for legs, ÷ 0.55 for the rest | 30 kg | 20 kg |
+| Experienced woman, or prefer not to say | 1.5 × new woman | 30 kg | 15 kg |
+| Experienced man | 1.5 × new man | 45 kg | 30 kg |
+
+- The 0.65 and 0.55 come from research on average strength (see Sources). **The 1.5 is our own estimate.**
+- Health limits, 65 or over, or our starting level in the ability check: always the lightest weight, whatever their sex.
+- Every weight stays under the exercise's day-one limit. Experienced people are told to use their usual weight if they know it. After the first session, only what they log counts.
+- **Big jumps:** if the next weight is more than 20% heavier, people first need 3 extra reps on every set. This applies to everyone.
+- A new plan carries on from the weights reached on earlier plans, unless the person now has health limits.
+- We do not adjust for the menstrual cycle: the evidence is not settled.
+
+## 6. What the AI may do (changed 23 Dec 2026, switched off)
 
 It writes the sessions of the recommended plan: which library exercises, in what order, the sets and rep ranges, and a reason picked from our approved list. The safety rules are in its instructions, **and code checks its answer**. A rule in the instructions only guides it. The code check is what protects people.
 
@@ -71,20 +95,23 @@ An AI plan must pass the checks in section 2, plus these (`lib/plans/quality.ts`
 - A cardio visit has at least 20 minutes of cardio in total, when there are two or more ways to do it.
 - Each reason is true of its exercise. For example, "the machine guides the movement" is only allowed for guided machines.
 
+For split plans the AI also chooses the split, from the ones that fit the person's days. The checks in section 5 replace the list above.
+
 If a plan breaks a rule, the AI gets the exact problems and one more try. If that fails, or it takes over 25 seconds in total, or the daily cap is reached (5 per person, 100 for signed-out visitors, 300 overall), the person gets the standard plan. One retry counts as the same use.
 
-## 6. For the trainer or health professional to check
+## 7. For the trainer or health professional to check
 
 - The time limits in the questions: dizziness in the last 12 months, surgery or birth in the last 6 months. The surgery and birth limits are our own guess.
 - **No first-timer pulling exercise for home.** Those plans use a biceps curl instead. Someone at home with a shoulder limit also gets no pushing exercise.
 - The age and BMI rules above, especially which exercises count as supporting the body.
-- **The numbers in section 5**: weekly sets, visit lengths, and what counts as a main or smaller exercise.
+- **The numbers in sections 5 and 6**: weekly sets, visit lengths, and what counts as a main or smaller exercise.
 - The instructions for the AI (`SYSTEM_PROMPT` in `lib/plans/ai.ts`), especially what suits each goal.
+- **Starting weights**: the four groups in section 5, the 1.5 estimate and the 20% rule.
 - Which cardio machines suit a knee injury. The library currently allows all of them.
 
-## 7. Later
+## 8. Later
 
-- **M4: small dumbbells.** ACSM suggests raising weight by 2 to 10%, but 4 kg to 6 kg is 50%. For light weights, add reps first and use the smallest step available.
+- **Barbell lifts.** The library has none, and experienced people will expect them.
 
 ## Sources
 
@@ -97,5 +124,8 @@ If a plan breaks a rule, the AI gets the exact problems and one more try. If tha
 - [ACSM position stand, 2009](https://pubmed.ncbi.nlm.nih.gov/19204579/): 8 to 12 reps, 2 to 3 days a week for novices; add 2 to 10% after beating the target in two sessions running. A newer ACSM update exists and should be checked
 - [Harvard Health: strength training and blood pressure](https://www.health.harvard.edu/heart-health/strength-training-and-blood-pressure)
 - [Diabetes UK: blood sugar and exercise](https://www.diabetes.org.uk/living-with-diabetes/exercise/blood-sugar-levels)
+- Strength by sex: [147 untrained adults, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC9219326) (calculated one-rep maxes on machines: women's average was 48% of men's on chest press, 56% on lat pulldown, 65% on leg press); [Nuzzo and Pinto, 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC11971925) (50 to 60% upper body, 60 to 70% lower body, citing a 2023 review we have not read)
+- [Roberts et al., 2020](https://pubmed.ncbi.nlm.nih.gov/32218059/): men and women gain similarly from training. Search summary only, not the paper
+- [Menstrual cycle and strength training, 2023](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10076834/)
 
 Set limits, starting weights, "static hold" rules, the 60% figure and which body areas each exercise loads are our own cautious judgement. They are the first things a trainer should check.

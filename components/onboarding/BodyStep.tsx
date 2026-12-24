@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import type { Sex } from '@/lib/plans/answers'
 import { ADULT_AGE, BODY_RANGES, parseBody, type Body } from '@/lib/plans/body'
+import Choice from './Choice'
 
 export type BodyForm = { age: string; heightCm: string; weightKg: string }
 export const EMPTY_BODY: BodyForm = { age: '', heightCm: '', weightKg: '' }
@@ -28,18 +30,26 @@ function problem(form: BodyForm, id: keyof BodyForm): string {
   return ''
 }
 
-export default function BodyStep({ value, onChange }: { value: BodyForm; onChange: (v: BodyForm) => void }) {
+const SEX_OPTIONS: { id: Sex; label: string }[] = [
+  { id: 'female', label: 'Female' },
+  { id: 'male', label: 'Male' },
+  { id: 'not_said', label: 'Prefer not to say' },
+]
+
+type Props = { value: BodyForm; onChange: (v: BodyForm) => void; sex: Sex; onSexChange: (s: Sex) => void }
+
+export default function BodyStep({ value, onChange, sex, onSexChange }: Props) {
   // Wait until they leave a field before pointing out a problem.
   const [left, setLeft] = useState<(keyof BodyForm)[]>([])
   return (
     <div className="space-y-5">
       <p className="text-muted">
-        Your age sets how gently you start. Height and weight help us pick exercises that suit your body. They
-        are saved in your profile.
+        Your age sets how gently you start. Height and weight help us pick exercises that suit your body. We
+        save these answers in your profile.
       </p>
       <p className="text-sm text-muted">
         If AI helps write your plan, we share only a broad age group and size range with it, never your exact
-        age, height or weight.
+        age, height or weight, and never your sex.
       </p>
       {FIELDS.map(f => {
         const error = left.includes(f.id) ? problem(value, f.id) : ''
@@ -65,6 +75,17 @@ export default function BodyStep({ value, onChange }: { value: BodyForm; onChang
           </div>
         )
       })}
+      <fieldset>
+        <legend className="font-semibold">Sex (optional)</legend>
+        <p className="mt-1 mb-2 text-sm text-muted">
+          Only used to suggest your first weights. If you’d rather not say, we start lighter.
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          {SEX_OPTIONS.map(o => (
+            <Choice key={o.id} compact type="radio" name="sex" checked={sex === o.id} onChange={() => onSexChange(o.id)} label={o.label} />
+          ))}
+        </div>
+      </fieldset>
     </div>
   )
 }

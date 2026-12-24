@@ -9,6 +9,9 @@ const GUIDED = new Set([
   'hip-abduction-machine', 'machine-chest-press', 'machine-shoulder-press', 'machine-row',
 ])
 
+/** Small shoulder exercises. Arms and single-joint leg exercises count as smaller too. */
+const SMALL_SHOULDERS = new Set(['lateral-raise', 'rear-delt-fly', 'face-pull'])
+
 export const REASONS = {
   guided_machine: { text: 'The machine guides the movement, so it’s easier to do on your own.', fits: e => GUIDED.has(e.id) },
   first_timer: { text: 'It’s one of our first-timer exercises.', fits: e => e.level === 1 },
@@ -24,7 +27,7 @@ export const REASONS = {
   stamina: { text: 'Steady cardio builds your stamina.', fits: e => e.pattern === 'cardio' },
   smaller_muscles: {
     text: 'It’s a smaller exercise that adds to the bigger ones.',
-    fits: e => e.pattern === 'arms' || e.pattern === 'leg_isolation',
+    fits: e => e.pattern === 'arms' || e.pattern === 'leg_isolation' || SMALL_SHOULDERS.has(e.id),
   },
 } satisfies Record<string, { text: string; fits: (e: Exercise) => boolean }>
 

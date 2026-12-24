@@ -32,7 +32,7 @@ export default async function ProgressPage() {
           <>
             <WeeklyGoal finished={finished} goal={program.days_per_week} />
             <Lifts past={past} />
-            <p className="text-sm text-muted">This is for your current plan. Weights show the lightest set you did, from your first session to your latest.</p>
+            <p className="text-sm text-muted">This is for your current plan. Weights show the lightest set you did, from your first session to your latest. Tap an exercise to see every session.</p>
           </>
         )}
       </main>

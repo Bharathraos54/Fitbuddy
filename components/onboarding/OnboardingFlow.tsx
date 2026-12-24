@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import AuthForm, { type AuthMode } from '@/components/AuthForm'
 import Screen, { HEADING, PRIMARY_BUTTON, TEXT_BUTTON } from '@/components/Screen'
 import { createClient } from '@/lib/supabase'
-import { ABILITY_BANDS, DAYS, type Ability, type Band, type Days, type Goal } from '@/lib/plans/answers'
+import { ABILITY_BANDS, DAYS, type Ability, type Band, type Days, type Experience, type Goal, type Sex } from '@/lib/plans/answers'
 import { ADULT_AGE } from '@/lib/plans/body'
 import type { Draft, DraftResult } from '@/lib/plans/draft'
 import { clearDraft, readDraft, storeDraft } from '@/lib/plans/draft-storage'
@@ -15,15 +15,17 @@ import type { Place } from '@/lib/exercises/types'
 import { screen } from '@/lib/safety/screening'
 import BodyStep, { EMPTY_BODY, toBody } from './BodyStep'
 import Choice from './Choice'
+import ExperienceStep from './ExperienceStep'
 import PlanStep from './PlanStep'
 import SafetyStep, { EMPTY_HEALTH, needsClearance } from './SafetyStep'
 
-const QUESTIONS = ['goal', 'ability', 'schedule', 'body', 'safety'] as const
+const QUESTIONS = ['goal', 'experience', 'ability', 'schedule', 'body', 'safety'] as const
 type Step = 'welcome' | (typeof QUESTIONS)[number] | 'stopped' | 'plan' | 'signup'
 
 const TITLES: Record<Step, string> = {
-  welcome: 'Your first 4 weeks at the gym, planned and explained.',
+  welcome: 'Your next 4 weeks at the gym, planned and explained.',
   goal: 'What do you want most?',
+  experience: 'How much gym have you done?',
   ability: 'What can you do today?',
   schedule: 'When and where will you train?',
   body: 'About you',
@@ -55,6 +57,8 @@ export default function OnboardingFlow(props: { signedIn: boolean; hasPlan: bool
   const [authMode, setAuthMode] = useState<AuthMode>('signUp')
   const [step, setStep] = useState<Step>('welcome')
   const [goal, setGoal] = useState<Goal>()
+  const [experience, setExperience] = useState<Experience>()
+  const [sex, setSex] = useState<Sex>('not_said')
   const [ability, setAbility] = useState<Partial<Ability>>({})
   const [days, setDays] = useState<Days>(3)
   const [place, setPlace] = useState<Place>()
@@ -99,7 +103,7 @@ export default function OnboardingFlow(props: { signedIn: boolean; hasPlan: bool
       const res = await fetch('/api/generate-plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ goal, ability, days, place, body: toBody(bodyForm), health }),
+        body: JSON.stringify({ goal, experience, sex, ability, days, place, body: toBody(bodyForm), health }),
       })
       const result: DraftResult | { error: string } = await res.json()
       if ('error' in result) setError(result.error)
@@ -163,12 +167,13 @@ export default function OnboardingFlow(props: { signedIn: boolean; hasPlan: bool
 
   const question = QUESTIONS.indexOf(step as (typeof QUESTIONS)[number])
   const back: Partial<Record<Step, Step>> = {
-    goal: 'welcome', ability: 'goal', schedule: 'ability', body: 'schedule', safety: 'body', stopped: 'safety', signup: 'plan',
+    goal: 'welcome', experience: 'goal', ability: 'experience', schedule: 'ability', body: 'schedule', safety: 'body', stopped: 'safety', signup: 'plan',
   }
   const screened = screen({ ...health, isAdult: true })
   const next: Partial<Record<Step, { label: string; ready: boolean; run: () => void }>> = {
     welcome: { label: 'Build my plan', ready: true, run: () => go('goal') },
-    goal: { label: 'Continue', ready: !!goal, run: () => go('ability') },
+    goal: { label: 'Continue', ready: !!goal, run: () => go('experience') },
+    experience: { label: 'Continue', ready: !!experience, run: () => go('ability') },
     ability: { label: 'Continue', ready: TESTS.every(t => ability[t.id] !== undefined), run: () => go('schedule') },
     schedule: { label: 'Continue', ready: !!place, run: () => go('body') },
     body: { label: 'Continue', ready: (toBody(bodyForm)?.age ?? 0) >= ADULT_AGE, run: () => go('safety') },
@@ -235,6 +240,8 @@ export default function OnboardingFlow(props: { signedIn: boolean; hasPlan: bool
           </fieldset>
         )}
 
+        {step === 'experience' && <ExperienceStep value={experience} onChange={setExperience} />}
+
         {step === 'ability' && (
           <>
             <p className="text-muted">A best guess is fine. Starting at zero is fine too: it sets a safe starting point.</p>
@@ -278,7 +285,7 @@ export default function OnboardingFlow(props: { signedIn: boolean; hasPlan: bool
           </>
         )}
 
-        {step === 'body' && <BodyStep value={bodyForm} onChange={setBodyForm} />}
+        {step === 'body' && <BodyStep value={bodyForm} onChange={setBodyForm} sex={sex} onSexChange={setSex} />}
         {step === 'safety' && <SafetyStep value={health} onChange={setHealth} />}
         {step === 'stopped' && stopped.map(m => <p key={m}>{m}</p>)}
         {step === 'plan' && draft && <PlanStep draft={draft} type={type} onChoose={choose} />}

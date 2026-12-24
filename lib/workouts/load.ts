@@ -1,9 +1,11 @@
 import { getExercise } from '@/lib/exercises/library'
 import type { Level, Place, StressArea } from '@/lib/exercises/types'
-import type { PlanType } from '@/lib/plans/engine'
+import { oneOf, SEXES, type Sex } from '@/lib/plans/answers'
+import { isSplit, type PlanType } from '@/lib/plans/engine'
+import { startGroup } from '@/lib/plans/weights'
 import type { Plan, PlanContext } from '@/lib/safety/plan-rules'
 import type { createClient } from '@/lib/supabase-server'
-import { pastByExercise, type Past, type SavedSet } from './progression'
+import { joinPast, pastByExercise, type Past, type SavedSet } from './progression'
 import { plannedSession, workoutItems, type LoggedSet, type Workout } from './session'
 
 type Db = Awaited<ReturnType<typeof createClient>>
@@ -34,7 +36,7 @@ export async function loadProgram(db: Db): Promise<{ program: Program; workouts:
 /** What a swap must respect. Null if anything is missing, which turns swaps off. */
 export async function loadContext(db: Db, program: Program): Promise<PlanContext | null> {
   const [profile, limits] = await Promise.all([
-    db.from('user_profiles').select('training_place, start_level').maybeSingle<{ training_place: Place | null; start_level: Level | null }>(),
+    db.from('user_profiles').select('training_place, start_level, gender').maybeSingle<{ training_place: Place | null; start_level: Level | null; gender: string | null }>(),
     db.from('health_limits').select('gentle, avoid_stress, avoid_lying_flat, avoid_static_holds').maybeSingle<{
       gentle: boolean
       avoid_stress: StressArea[]
@@ -44,7 +46,11 @@ export async function loadContext(db: Db, program: Program): Promise<PlanContext
   ])
   const [p, l] = [ok(profile), ok(limits)]
   if (!p?.training_place || !p.start_level || !l) return null
+  const experienced = isSplit(program.plan_type)
+  const sex: Sex = oneOf(SEXES, p.gender) ? p.gender : 'not_said'
   return {
+    experienced,
+    start: startGroup({ sex, experienced, level: p.start_level, gentle: l.gentle }),
     place: p.training_place,
     level: p.start_level,
     daysPerWeek: program.days_per_week,
@@ -82,6 +88,26 @@ export async function loadPast(db: Db, program: Program, workouts: Workout[], ct
       .returns<SavedSet[]>()
   )
   return pastByExercise(workouts, sets ?? [], program.plan, program.plan_type, ctx?.restrictions.gentle ?? false, getExercise)
+}
+
+/**
+ * What they did on earlier plans, so a new plan starts from the weights they reached.
+ * Only call this for someone without health limits: old weights may no longer suit them.
+ */
+export async function loadEarlierPlans(db: Db, current: Program): Promise<Record<string, Past[]>> {
+  const programs = ok(
+    await db.from('programs').select('id, plan_type, days_per_week, plan').eq('is_active', false)
+      .order('created_at', { ascending: false }).limit(3).returns<Program[]>()
+  )
+  const older = (programs ?? []).filter(p => p.id !== current.id)
+  if (older.length === 0) return {}
+  const workouts = ok(
+    await db.from('workout_sessions').select('id, program_id, week, position, completed_at, swaps')
+      .in('program_id', older.map(p => p.id)).not('completed_at', 'is', null)
+      .returns<(Workout & { program_id: string })[]>()
+  )
+  const each = await Promise.all(older.map(p => loadPast(db, p, (workouts ?? []).filter(w => w.program_id === p.id), null)))
+  return each.reduce(joinPast, {})
 }
 
 /** An unfinished workout from the current plan, ready to change. Null if it isn't one. */

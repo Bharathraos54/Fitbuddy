@@ -1,18 +1,20 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { getExercise } from '../../lib/exercises/library.ts'
 import { REASONS } from '../../lib/exercises/reasons.ts'
-import { readPlan } from '../../lib/plans/ai.ts'
+import { aiTask } from '../../lib/plans/ai.ts'
+import { contextOf, type Written } from '../../lib/plans/ai-shared.ts'
+import { personOf } from '../../lib/plans/ai-split.ts'
+import { buildSplitPlan } from '../../lib/plans/splits.ts'
 import { writeWithClaude } from '../../lib/plans/ai-client.ts'
-import { buildPlan, sessionMinutes } from '../../lib/plans/engine.ts'
+import { buildPlan, isSplit, sessionMinutes } from '../../lib/plans/engine.ts'
 import type { Plan, PlannedExercise } from '../../lib/safety/plan-rules.ts'
-import { PROFILES } from './profiles.ts'
+import { EXPERIENCED_PROFILES, PROFILES } from './profiles.ts'
 
 // Runs named profiles through the real AI, once each. This costs money.
 // node --env-file=.env.local evals/beginner-plans/run.ts nervous-first home-basics
 
 /** Claude Opus 5.6, US dollars per million tokens. */
 const PRICE = { input: 4, output: 20 }
-const NO_LIMITS = { gentle: false, avoidStress: [], avoidLyingFlat: false, avoidStaticHolds: false }
 
 function line(x: PlannedExercise): string {
   const e = getExercise(x.exerciseId)!
@@ -31,7 +33,7 @@ function show(plan: Plan): string {
 type Answer = { text: string; problems: string[]; stop: string | null; input: number; output: number }
 
 const ids = process.argv.slice(2)
-const profiles = PROFILES.filter(p => ids.includes(p.id))
+const profiles = [...PROFILES, ...EXPERIENCED_PROFILES].filter(p => ids.includes(p.id))
 if (ids.length === 0 || profiles.length !== ids.length) throw new Error('Name the profiles to run, by id.')
 
 // Side by side, to save time. Output is printed in order at the end.
@@ -39,11 +41,11 @@ const results = await Promise.all(profiles.map(async ({ id, who, input }) => {
   const answers: Answer[] = []
   const start = Date.now()
   let error = ''
-  let plan: Plan | null = null
+  let written: Written | null = null
   try {
-    plan = await writeWithClaude(input, r => {
+    written = await writeWithClaude(input, r => {
       const text = r.content.findLast(b => b.type === 'text')?.text ?? ''
-      const read = readPlan(text, input)
+      const read = aiTask(input).read(text)
       answers.push({
         text,
         problems: read.ok ? [] : read.problems,
@@ -57,14 +59,16 @@ const results = await Promise.all(profiles.map(async ({ id, who, input }) => {
   }
   const seconds = (Date.now() - start) / 1000
   const cost = answers.reduce((sum, a) => sum + (a.input * PRICE.input + a.output * PRICE.output) / 1e6, 0)
-  const ctx = { place: input.place, level: input.level, daysPerWeek: input.days, restrictions: NO_LIMITS }
-  const standard = buildPlan(input.type, ctx, input.size === 'higher')!
-  return { id, who, seconds, cost, error, answers, plan, standard }
+  // Against our standard version of the split the AI chose, so we compare like with like.
+  const type = written?.type ?? input.type
+  const ctx = contextOf(input)
+  const standard = isSplit(type) ? buildSplitPlan(type, ctx, personOf(input))! : buildPlan(type, ctx, input.size === 'higher')!
+  return { id, who, seconds, cost, error, answers, type, plan: written?.plan ?? null, standard }
 }))
 
-for (const { id, who, seconds, cost, error, answers, plan, standard } of results) {
+for (const { id, who, seconds, cost, error, answers, type, plan, standard } of results) {
   console.log(`\n=== ${id}: ${who}`)
-  console.log(`${plan ? 'PASSED' : 'FELL BACK'}, ${answers.length} answers, ${seconds.toFixed(1)} s, $${cost.toFixed(3)} ${error}`)
+  console.log(`${plan ? 'PASSED' : 'FELL BACK'}, ${answers.length} answers, ${type}, ${seconds.toFixed(1)} s, $${cost.toFixed(3)} ${error}`)
   for (const a of answers) console.log(`  ${a.input} tokens in, ${a.output} out, ${a.stop}. ${a.problems.join(' ')}`)
   console.log(`AI\n${plan ? show(plan) : '  none'}\nSTANDARD\n${show(standard)}`)
 }

@@ -1,6 +1,7 @@
 import { EXERCISES } from '../exercises/library.ts'
 import { isReason, REASONS, type ReasonKey } from '../exercises/reasons.ts'
 import type { Exercise, Level, Place } from '../exercises/types.ts'
+import type { StartGroup } from '../plans/weights.ts'
 import type { Restrictions } from './screening.ts'
 
 // Every plan must pass these rules before anyone sees it, whether it came from
@@ -12,6 +13,10 @@ export type PlanContext = {
   level: Level
   daysPerWeek: number
   restrictions: Restrictions
+  /** On a split, for people who have trained before. Allows one more set. */
+  experienced?: boolean
+  /** The weights they start with. Without it, the lightest. */
+  start?: StartGroup
 }
 
 export type PlannedExercise = {
@@ -33,7 +38,7 @@ export const LIMITS = {
   weeks: 4,
   days: { min: 2, max: 4 },
   exercises: { min: 3, max: 6, gentleMax: 4 },
-  sets: { min: 1, max: 3, gentleMax: 2 },
+  sets: { min: 1, max: 3, gentleMax: 2, experiencedMax: 4 },
   /** A gentle plan may use at most this share of an exercise's normal day-one limit. */
   gentleLoadShare: 0.6,
 } as const
@@ -135,7 +140,7 @@ export function checkPlan(
           fail(at, `That reason is not true of ${exercise.name}`)
         }
         const mostSets =
-          exercise.measure === 'minutes' ? 1 : gentle ? LIMITS.sets.gentleMax : LIMITS.sets.max
+          exercise.measure === 'minutes' ? 1 : gentle ? LIMITS.sets.gentleMax : ctx.experienced ? LIMITS.sets.experiencedMax : LIMITS.sets.max
         if (!isWhole(sets) || sets < LIMITS.sets.min || sets > mostSets) {
           fail(at, `Sets must be ${LIMITS.sets.min} to ${mostSets}`)
         }

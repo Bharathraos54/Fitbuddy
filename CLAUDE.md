@@ -38,10 +38,12 @@ gym-diet-tracker/
 - `meal_logs` — daily food entries
 - `strength_goals` — v1, unused
 - `workout_freq_goals` — target days per week
-- `user_profiles` — goal, days, place, start level, age, height, weight + `onboarding_completed`
+- `user_profiles` — goal, days, place, start level, age, height, weight, gender (starting weights only, never sent to the AI) + `onboarding_completed`
 - `programs` — the 4-week plan (jsonb, checked by `lib/safety/plan-rules.ts`)
 - `health_limits` — sensitive: what a plan must avoid. Never store or log raw health answers, or send them to the AI
 - `ai_usage` — daily cap on AI plans
+
+`lib/plans/splits.ts` holds the split plans for people who have trained before; `engine.ts` the beginner plans. Starting weights come from `lib/plans/weights.ts` (sex and experience), and never from the AI.
 
 When to add weight is worked out by `lib/workouts/progression.ts`, never stored in the plan.
 

@@ -56,9 +56,10 @@ export default function SetLogger({ exercise, item, sets, today, last, busy, onL
               {today.why && <p className="mt-1">{today.why}</p>}
             </div>
           )}
+          {!last && !newest && today.why && <p className="rounded-xl bg-accent-soft p-3 text-sm text-accent-ink">{today.why}</p>}
           <Stepper label={exercise.perSide ? `${cap(measure)} each side` : cap(measure)} value={amount} step={step} min={1} max={600} onChange={setAmount} />
           {load.kind === 'weight' && (
-            <Stepper label={`Weight${inEachHand(exercise)} (kg)`} value={kg} step={load.stepKg} min={0} max={300} onChange={setKg} />
+            <Stepper label={`Weight${inEachHand(exercise)} (kg)`} value={kg} step={load.stepKg} min={0} max={300} decimals onChange={setKg} />
           )}
           {load.kind === 'assistance' && (
             <p className="text-sm text-muted">On this machine, more weight means more help. Pick enough help to reach your target.</p>
@@ -85,14 +86,33 @@ export default function SetLogger({ exercise, item, sets, today, last, busy, onL
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 
-function Stepper({ label, value, step, min, max, onChange }: { label: string; value: number; step: number; min: number; max: number; onChange: (n: number) => void }) {
+function Stepper({ label, value, step, min, max, onChange, decimals = false }: { decimals?: boolean; label: string; value: number; step: number; min: number; max: number; onChange: (n: number) => void }) {
+  // What they are typing. Anything that isn't a sensible number goes back to the last one that was.
+  const [text, setText] = useState<string | null>(null)
+  function type(raw: string) {
+    const clean = raw.replace(',', '.').replace(/[^\d.]/g, '')
+    setText(clean)
+    const n = Number(clean)
+    if (clean !== '' && n >= min && n <= max && (decimals || Number.isInteger(n))) onChange(decimals ? Math.round(n * 2) / 2 : n)
+  }
   const button = 'size-13 flex-none rounded-2xl border border-line text-2xl font-semibold disabled:opacity-40'
   return (
     <div role="group" aria-label={label} className="flex items-center justify-between gap-3">
       <span className="text-sm font-semibold">{label}</span>
       <span className="flex items-center gap-2">
         <button type="button" aria-label={`Less: ${label}`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))} className={button}>−</button>
-        <output className="w-14 text-center text-xl font-semibold">{value}</output>
+        <input
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          maxLength={5}
+          aria-label={label}
+          value={text ?? String(value)}
+          onFocus={e => e.target.select()}
+          onChange={e => type(e.target.value)}
+          onBlur={() => setText(null)}
+          className="h-13 w-16 rounded-xl border border-line text-center text-xl font-semibold focus:outline-3 focus:outline-blue-600"
+        />
         <button type="button" aria-label={`More: ${label}`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + step))} className={button}>+</button>
       </span>
     </div>

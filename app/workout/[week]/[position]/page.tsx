@@ -4,7 +4,8 @@ import type { Drawing } from '@/components/workout/ExerciseGuide'
 import WorkoutFlow from '@/components/workout/WorkoutFlow'
 import { sessionMinutes } from '@/lib/plans/engine'
 import { createClient } from '@/lib/supabase-server'
-import { loadContext, loadPast, loadProgram, loadSets } from '@/lib/workouts/load'
+import { loadContext, loadEarlierPlans, loadPast, loadProgram, loadSets } from '@/lib/workouts/load'
+import { joinPast } from '@/lib/workouts/progression'
 import { findWorkout, parseSlot, plannedSession, workoutItems } from '@/lib/workouts/session'
 
 const IMAGES = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/exercise-images/`
@@ -29,11 +30,13 @@ export default async function WorkoutPage({ params }: { params: Promise<{ week: 
   const earlier = doneAt ? others.filter(w => Date.parse(w.completed_at!) < Date.parse(doneAt)) : others
 
   // Drawings are an extra: if they fail, the workout still works.
-  const [sets, drawings, past] = await Promise.all([
+  const mayGoUp = ctx !== null && !ctx.restrictions.gentle
+  const [sets, drawings, past, before] = await Promise.all([
     workout ? loadSets(db, workout.id) : [],
     db.from('exercise_repdb_content').select('exercise_id, start_image, finish_image').in('exercise_id', ids)
       .returns<{ exercise_id: string; start_image: string; finish_image: string | null }[]>(),
     loadPast(db, program, earlier, ctx),
+    mayGoUp ? loadEarlierPlans(db, program) : {},
   ])
 
   return (
@@ -47,8 +50,9 @@ export default async function WorkoutPage({ params }: { params: Promise<{ week: 
         completed={Boolean(workout?.completed_at)}
         items={items}
         savedSets={sets}
-        past={past}
-        mayGoUp={ctx !== null && !ctx.restrictions.gentle}
+        past={joinPast(past, before)}
+        mayGoUp={mayGoUp}
+        experienced={ctx?.experienced ?? false}
         now={doneAt ?? new Date().toISOString()}
         isLatest={earlier.length === others.length}
         drawings={Object.fromEntries(

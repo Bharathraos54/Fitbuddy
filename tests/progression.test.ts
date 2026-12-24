@@ -4,14 +4,16 @@ import { EXERCISES, getExercise } from '../lib/exercises/library.ts'
 import { buildPlan, prescribe } from '../lib/plans/engine.ts'
 import { weeklyGoal } from '../lib/workouts/progress.ts'
 import type { Workout } from '../lib/workouts/session.ts'
-import { FEELS, nextStep, pastByExercise, type Feel, type Past } from '../lib/workouts/progression.ts'
+import { FEELS, joinPast, nextStep, pastByExercise, type Feel, type Past } from '../lib/workouts/progression.ts'
 
 const now = '2026-12-23T10:00:00Z'
 const press = getExercise('leg-press')!
 const item = prescribe(press, 'full', false, 1)
+// Going from 40 kg to 45 kg is a small jump. The big ones have their own test.
+const KG = 40
 const may = { mayGoUp: true, now }
 type Over = { kg?: number; feel?: Feel | null; at?: string; planned?: number; id?: string }
-const past = (reps: number[], { kg = 20, feel = 'right', at = '2026-12-21T10:00:00Z', planned = reps.length, id = 'leg-press' }: Over = {}): Past => ({
+const past = (reps: number[], { kg = KG, feel = 'right', at = '2026-12-21T10:00:00Z', planned = reps.length, id = 'leg-press' }: Over = {}): Past => ({
   at, setsPlanned: planned, sets: reps.map((r, i) => ({ exercise_id: id, set_number: i + 1, reps: r, weight_kg: kg, feel })),
 })
 const top = [12, 12, 12]
@@ -22,9 +24,9 @@ test('the first time, start at the plan’s weight', () => {
 
 test('weight goes up one step after the top of the range twice, or once when it felt easy', () => {
   const twice = nextStep(press, item, [past(top), past(top)], may)
-  assert.deepEqual([twice.kind, twice.kg, twice.amount], ['up', 25, 8])
-  assert.match(twice.why!, /12 reps on every set at 20 kg, twice in a row\. Try 25 kg/)
-  assert.equal(nextStep(press, item, [past(top, { feel: 'easy' })], may).kg, 25)
+  assert.deepEqual([twice.kind, twice.kg, twice.amount], ['up', 45, 8])
+  assert.match(twice.why!, /12 reps on every set at 40 kg, twice in a row\. Try 45 kg/)
+  assert.equal(nextStep(press, item, [past(top, { feel: 'easy' })], may).kg, 45)
   assert.equal(nextStep(press, item, [past(top, { feel: null }), past(top, { feel: null })], may).kind, 'up')
 })
 
@@ -35,7 +37,7 @@ test('otherwise the weight stays', () => {
     ['hard, even at the top twice', [past(top, { feel: 'hard' }), past(top)]],
     ['a set was skipped', [past([12, 12], { feel: 'easy', planned: 3 })]],
     ['top twice, but not in a row', [past(top), past([9, 9, 9]), past(top)]],
-    ['the time before was lighter', [past(top, { kg: 25 }), past(top, { kg: 20 })]],
+    ['the time before was lighter', [past(top, { kg: 45 }), past(top, { kg: 40 })]],
     ['a long break', [past(top, { feel: 'easy', at: '2026-11-20T10:00:00Z' })]],
   ]
   for (const [name, sessions] of stays) {
@@ -48,8 +50,8 @@ test('otherwise the weight stays', () => {
 
 test('one heavier set does not count as the working weight', () => {
   const mixed = past(top, { feel: 'easy' })
-  mixed.sets[2].weight_kg = 40
-  assert.equal(nextStep(press, item, [mixed], may).kg, 25)
+  mixed.sets[2].weight_kg = 60
+  assert.equal(nextStep(press, item, [mixed], may).kg, 45)
 })
 
 test('for every exercise and history: never more than one step up, and never up when it is not allowed', () => {
@@ -63,7 +65,7 @@ test('for every exercise and history: never more than one step up, and never up 
       const next = nextStep(e, planned, sessions, { ...may, harder: 'Something harder' })
       const step = e.load.kind === 'weight' ? e.load.stepKg : 0
       assert.ok(next.kg === kg || (next.kind === 'up' && next.kg === kg + step), e.id)
-      assert.ok(next.amount >= min && next.amount <= max && next.why, e.id)
+      assert.ok(next.amount >= min && next.amount <= max + 3 && next.why, e.id)
       if (feel === 'hard' || reps < max) assert.equal(next.kind, 'hold', e.id)
       const gentle = nextStep(e, planned, sessions, { ...may, mayGoUp: false, harder: 'Something harder' })
       assert.ok(gentle.kind === 'hold' && gentle.kg === kg && !gentle.why!.includes('harder'), e.id)
@@ -71,6 +73,33 @@ test('for every exercise and history: never more than one step up, and never up 
     }
   }
   assert.ok(checked > 2000)
+})
+
+test('a big jump in weight needs a few more reps first, whoever it is', () => {
+  // 10 kg to 15 kg is 50%.
+  const chest = getExercise('machine-chest-press')!
+  const p = prescribe(chest, 'full', false, 1)
+  const at = (reps: number, kg: number, feel: Feel = 'easy') => nextStep(chest, p, [past([reps, reps, reps], { kg, feel, id: chest.id })], may)
+  const early = at(12, 10)
+  assert.deepEqual([early.kind, early.kg], ['hold', 10])
+  assert.match(early.why!, /big jump, so build up to 15 reps/)
+  assert.deepEqual([at(15, 10).kind, at(15, 10).kg], ['up', 15])
+  assert.equal(at(12, 25).kg, 30) // exactly 20%: no extra reps
+  assert.equal(at(15, 10, 'hard').kind, 'hold')
+})
+
+test('experienced people are told to use the weight they know, first time only', () => {
+  const first = nextStep(press, item, [], { ...may, experienced: true })
+  assert.match(first.why!, /usual weight for 8 to 12 reps/)
+  assert.equal(nextStep(getExercise('plank')!, prescribe(getExercise('plank')!, 'full', false, 1), [], { ...may, experienced: true }).why, null)
+  assert.ok(!/usual/.test(nextStep(press, item, [past([9, 9, 9])], { ...may, experienced: true }).why!))
+})
+
+test('a new plan carries on from the weights of the last one', () => {
+  const joined = joinPast({ 'leg-press': [past([10])] }, { 'leg-press': [past(top, { kg: 35 })], 'lat-pulldown': [past([8], { id: 'lat-pulldown' })] })
+  assert.deepEqual(joined['leg-press'].map(p => p.sets[0].weight_kg), [KG, 35])
+  assert.equal(joined['lat-pulldown'].length, 1)
+  assert.equal(nextStep(press, item, joinPast({}, joined)['leg-press'], may).kg, KG)
 })
 
 test('exercises without a weight point to a harder version, less help, or stay', () => {
@@ -94,7 +123,7 @@ test('an exercise planned for 2 sets moves up after 2, swapped or not', () => {
   for (const [id, swaps] of [['dead-bug', {}], ['pallof-press', { 'dead-bug': 'pallof-press' }]] as [string, Workout['swaps']][]) {
     const w: Workout = { id: 'a', week: 2, position: 2, completed_at: '2026-12-21T10:00:00Z', swaps }
     const e = getExercise(id)!
-    const sets = [1, 2].map(n => ({ session_id: 'a', exercise_id: id, set_number: n, reps: e.target.max, weight_kg: 5, feel: 'easy' as const }))
+    const sets = [1, 2].map(n => ({ session_id: 'a', exercise_id: id, set_number: n, reps: e.target.max + 3, weight_kg: 5, feel: 'easy' as const }))
     const got = pastByExercise([w], sets, plan, 'full', false, getExercise)
     assert.equal(got[id][0].setsPlanned, 2)
     assert.match(nextStep(e, { ...prescribe(e, 'full', false, 1), sets: 2 }, got[id], { ...may, harder: 'Plank' }).kind, /up/)

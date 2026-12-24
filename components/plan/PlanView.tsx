@@ -1,7 +1,7 @@
 import { getExercise } from '@/lib/exercises/library'
 import { REASONS } from '@/lib/exercises/reasons'
 import type { Days } from '@/lib/plans/answers'
-import { PLAN_TEXT, sessionMinutes, TRAINING_DAYS, type PlanType } from '@/lib/plans/engine'
+import { isSplit, PLAN_TEXT, sessionMinutes, TRAINING_DAYS, type PlanType } from '@/lib/plans/engine'
 import type { Plan } from '@/lib/safety/plan-rules'
 import { dose } from '@/lib/workouts/dose'
 import { HEADING } from '@/components/Screen'
@@ -13,7 +13,7 @@ export default function PlanView({ type, plan }: { type: PlanType; plan: Plan })
   const week = plan.weeks[0].sessions
   const days = TRAINING_DAYS[week.length as Days]
   const steady = plan.weeks[1].sessions
-  const minutes = [...week, ...steady].map(sessionMinutes)
+  const minutes = plan.weeks.flatMap(w => w.sessions).map(sessionMinutes)
   const [least, most] = [Math.min(...minutes), Math.max(...minutes)]
 
   return (
@@ -37,6 +37,8 @@ export default function PlanView({ type, plan }: { type: PlanType; plan: Plan })
           </li>
         ))}
       </ul>
+
+      {isSplit(type) && <BuildUp />}
 
       <h3 className="pt-1 font-semibold">Week 1</h3>
       {week.map((session, i) => (
@@ -71,11 +73,34 @@ export default function PlanView({ type, plan }: { type: PlanType; plan: Plan })
         </details>
       ))}
 
-      <p className="text-sm text-muted">
+      {!isSplit(type) && <p className="text-sm text-muted">
         Weeks 2 to 4 repeat these sessions so you can learn them
         {steady[0].exercises[0].sets > week[0].exercises[0].sets ? ', with one more set per strength exercise' : ''}.
         Weights only go up once you’ve shown you’re ready.
-      </p>
+      </p>}
     </div>
+  )
+}
+
+const STEPS: [string, string][] = [
+  ['Week 1', 'Lighter, to ease you back in'],
+  ['Week 2', 'One more set of most exercises'],
+  ['Weeks 3 and 4', 'One more set of your first two big exercises'],
+]
+
+function BuildUp() {
+  return (
+    <section aria-label="How your 4 weeks build up" className="rounded-2xl border border-line bg-white p-4 text-sm">
+      <h3 className="font-semibold">How your 4 weeks build up</h3>
+      <dl className="mt-2 space-y-1">
+        {STEPS.map(([when, what]) => (
+          <div key={when} className="flex gap-3">
+            <dt className="w-28 flex-none font-semibold">{when}</dt>
+            <dd>{what}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 text-muted">The sessions stay the same each week, so you can see your progress. We suggest more weight when the sets you log show you’re ready.</p>
+    </section>
   )
 }

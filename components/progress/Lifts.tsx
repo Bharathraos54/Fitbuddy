@@ -29,10 +29,12 @@ function List({ title, lifts, value, unit }: { title: string; lifts: Lift[]; val
         {lifts.map(({ e, sessions }) => {
           const [start, now] = [value(sessions.at(-1)!), value(sessions[0])]
           return (
-            <li key={e.id} className="flex min-h-14 items-center justify-between gap-3 py-2">
+            <li key={e.id}>
+              <details className="group">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-2 [&::-webkit-details-marker]:hidden">
               <span>
                 <span className="block font-semibold">{e.name}</span>
-                <span className="text-sm text-muted">{sessions.length === 1 ? 'Done once' : `Done ${sessions.length} times`}</span>
+                <span className="text-sm text-muted">{sessions.length === 1 ? 'Done once' : `Done ${sessions.length} times`} <span aria-hidden className="inline-block transition-transform group-open:rotate-180">▾</span></span>
               </span>
               <span className="text-right">
                 <span className="block font-semibold">
@@ -40,10 +42,42 @@ function List({ title, lifts, value, unit }: { title: string; lifts: Lift[]; val
                 </span>
                 <span className="text-sm text-muted">{unit(e)}</span>
               </span>
+              </summary>
+              <SessionList e={e} sessions={sessions} />
+              </details>
             </li>
           )
         })}
       </ul>
     </section>
   )
+}
+
+/** Every session of one exercise, newest first, so week-by-week progress is easy to see. */
+function SessionList({ e, sessions }: Lift) {
+  return (
+    <ol className="space-y-1 pb-3 text-sm">
+      {sessions.map(p => (
+        <li key={p.at} className="flex justify-between gap-3 rounded-lg bg-paper px-3 py-2">
+          <span className="flex-none text-muted"><Day at={p.at} /></span>
+          <span className="text-right">{summary(e, p)}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+const day = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' })
+const Day = ({ at }: { at: string }) => <time dateTime={at}>{day(at)}</time>
+
+/** "20 kg × 12, 12, 10", with each weight once when it changed between sets. */
+function summary(e: Exercise, { sets }: Past): string {
+  if (e.load.kind !== 'weight') return `${sets.map(s => s.reps).join(', ')} ${e.measure}`
+  const groups: { kg: number; reps: number[] }[] = []
+  for (const s of sets) {
+    const open = groups.at(-1)
+    if (open?.kg === s.weight_kg) open.reps.push(s.reps)
+    else groups.push({ kg: s.weight_kg, reps: [s.reps] })
+  }
+  return groups.map(g => `${g.kg} kg × ${g.reps.join(', ')}`).join('; ')
 }

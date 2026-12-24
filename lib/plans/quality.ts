@@ -1,13 +1,13 @@
 import { getExercise } from '../exercises/library.ts'
 import type { Exercise } from '../exercises/types.ts'
 import { allowedExercises, type Plan, type PlanContext, type Problem } from '../safety/plan-rules.ts'
-import { OWN_WEIGHT, sessionMinutes, sizeOrder, type PlanType } from './engine.ts'
+import { OWN_WEIGHT, sessionMinutes, sizeOrder, type StandardType } from './engine.ts'
 
 // Is this a sensible plan, not only a safe one? checkPlan covers safety. An AI plan must
 // pass both. The numbers are our own judgement: a trainer still has to review them.
 
 export const QUALITY = {
-  minutes: { min: 20, max: { full: 50, cardio: 50, short: 35 } satisfies Record<PlanType, number> },
+  minutes: { min: 20, max: { full: 50, cardio: 50, short: 35 } satisfies Record<StandardType, number> },
   /** The most sets in a week. Our standard plans reach 21 for legs, 9 for push and pull, and 9 for arms at home. */
   weeklySets: { legs: 21, push: 12, pull: 12, core: 15, arms: 9 },
 } as const
@@ -30,7 +30,7 @@ export function groupOf(e: Exercise): Group | 'cardio' {
 }
 const isMain = (e: Exercise) => sizeOrder(e) === 0
 
-export function checkQuality(plan: Plan, ctx: PlanContext, type: PlanType, supported = false): Problem[] {
+export function checkQuality(plan: Plan, ctx: PlanContext, type: StandardType, supported = false): Problem[] {
   const problems: Problem[] = []
   const allowed = allowedExercises(ctx)
   // Some places and levels have nothing suitable for a group, so we can't ask for it.
