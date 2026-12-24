@@ -1,10 +1,11 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
+import Field, { ErrorText } from '@/components/Field'
+import { authMessage } from '@/lib/auth-errors'
 import { createClient } from '@/lib/supabase'
 import { PRIMARY_BUTTON, TEXT_BUTTON } from '@/components/Screen'
-
-const INPUT = 'mt-1 min-h-12 w-full rounded-xl border border-line bg-white px-4 text-base focus:outline-3 focus:outline-blue-600'
 
 export type AuthMode = 'signUp' | 'signIn'
 
@@ -33,9 +34,9 @@ export default function AuthForm({ mode, onModeChange, onDone }: Props) {
     setError('')
     const { auth } = createClient()
     const { data, error } = signingUp
-      ? await auth.signUp({ email, password })
+      ? await auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/auth/callback` } })
       : await auth.signInWithPassword({ email, password })
-    if (error) setError(error.message)
+    if (error) setError(authMessage(error))
     else if (data.session) await onDone(mode)
     // Supabase answers this way, with no error, when the email already has an account.
     else if (data.user?.identities?.length === 0) {
@@ -55,30 +56,31 @@ export default function AuthForm({ mode, onModeChange, onDone }: Props) {
   }
   return (
     <form onSubmit={submit} className="space-y-4">
-      <label className="block text-sm font-semibold">
-        Email
-        <input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className={INPUT} />
-      </label>
-      <label className="block text-sm font-semibold">
-        Password
-        <input
-          type="password"
-          required
-          minLength={signingUp ? 6 : undefined}
-          autoComplete={signingUp ? 'new-password' : 'current-password'}
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          className={INPUT}
-        />
-        {signingUp && <span className="mt-1 block font-normal text-muted">At least 6 characters</span>}
-      </label>
-      {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
+      <Field label="Email" type="email" required autoComplete="email" value={email} onChange={setEmail} />
+      <Field
+        label="Password"
+        type="password"
+        required
+        minLength={signingUp ? 6 : undefined}
+        autoComplete={signingUp ? 'new-password' : 'current-password'}
+        value={password}
+        onChange={setPassword}
+        hint={signingUp ? 'At least 6 characters' : undefined}
+      />
+      <ErrorText>{error}</ErrorText>
       <button disabled={busy} className={PRIMARY_BUTTON}>
         {busy ? 'Please wait…' : signingUp ? 'Create account' : 'Sign in'}
       </button>
       <button type="button" disabled={busy} onClick={() => change(signingUp ? 'signIn' : 'signUp')} className={TEXT_BUTTON}>
         {signingUp ? 'I already have an account' : 'I’m new here'}
       </button>
+      {signingUp ? (
+        <p className="text-center text-sm text-muted">
+          <a href="/privacy" target="_blank" className="underline">How we use your information</a>
+        </p>
+      ) : (
+        <Link href="/forgot-password" className={`${TEXT_BUTTON} flex items-center justify-center`}>I forgot my password</Link>
+      )}
     </form>
   )
 }

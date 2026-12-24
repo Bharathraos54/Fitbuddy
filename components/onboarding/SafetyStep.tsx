@@ -59,6 +59,7 @@ export default function SafetyStep({ value, onChange }: { value: HealthForm; onC
           Your health answers are never shared with AI. If AI helps write your plan, it sees only a broad age group and size
           range, never your exact age, height or weight.
         </p>
+        <p><a href="/privacy" target="_blank" className="underline">More about your privacy</a></p>
       </div>
       <Choice
         type="checkbox"

@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import NextSession from '@/components/plan/NextSession'
 import PlanView from '@/components/plan/PlanView'
-import SignOutButton from '@/components/SignOutButton'
 import Screen, { HEADING, PRIMARY_BUTTON, TEXT_BUTTON } from '@/components/Screen'
 import type { Days } from '@/lib/plans/answers'
 import { sessionMinutes, TRAINING_DAYS } from '@/lib/plans/engine'
@@ -17,7 +16,7 @@ export default async function PlanPage() {
     <Screen>
       <header className="flex items-center justify-between pt-4 pb-3">
         <span className={HEADING}>FitBuddy</span>
-        <SignOutButton />
+        <Link href="/account" className="flex min-h-11 items-center text-sm font-semibold text-accent">Account</Link>
       </header>
       <main className="flex-1 space-y-5 pt-3 pb-8">
         {loaded ? (

@@ -36,7 +36,7 @@ A plan that fails any check is thrown away and replaced with a fallback. It is n
 - **We save only the limits** (gentle plan, body areas to avoid, no lying flat, no static holds) and the consent and screening dates, in their own table, `health_limits`. Limits still hint at health, so treat them as sensitive.
 - **Nothing about health goes to the AI.** Anyone who ticks a health question gets a plan built only from rules.
 - **Before saving**, the plan and its limits stay on the person's own device for up to a day.
-- **Deleting the account deletes the limits.** There is no delete button in the app yet. Add one before real testers.
+- **Deleting the account deletes the limits.** The delete button is on the Account page, and needs migration 006.
 
 ## 4. Age, height and weight
 
