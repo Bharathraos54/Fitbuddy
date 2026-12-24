@@ -69,3 +69,13 @@ Five made-up people who have trained on and off are in `EXPERIENCED_PROFILES`. T
 **Round 2: `on-off-fat-loss` only, to stay near the agreed cost. Passed first time**, in 18.4 seconds. The limit is 25, so a 4-day plan that needs a retry will probably fall back to the standard one.
 
 What to look at when scoring: the AI chose full body for both 3-day muscle profiles in round 1, where our own rules choose push / pull / legs. It uses 6 exercises where our standard plans use 5, and is 5 to 10 minutes longer. The note about missed days was reworded before round 2, and the 3-day profiles have not been run since.
+
+**Blind scores (Bharath, 24 Dec 2026): our standard plan won 3 of 3.** The two plans were shown without saying which was which. For the two 3-day people it was push / pull / legs against the AI's full body; for the 4-day person both were upper / lower.
+
+| Person | Chosen | Why |
+|---|---|---|
+| `on-off-muscle` | Standard | Push / pull / legs looks more organised for tracking progress. Also asked for loads to suit each exercise (the review showed sets and reps, not weights) |
+| `on-off-fat-loss` | Standard | With 4 days, 5 exercises a day feels better |
+| `on-off-home` | Standard | Good to follow |
+
+One scorer and three people, so a signal and not proof. AI stays off. If it is tried again: prefer push / pull / legs on 3 days for muscle, and cap sessions at 5 exercises.
