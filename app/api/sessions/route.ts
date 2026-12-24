@@ -1,19 +1,21 @@
-import { createClient } from '@/lib/supabase-server'
 import { NextResponse } from 'next/server'
+import { handle, problem } from '@/lib/workouts/api'
+import { loadProgram } from '@/lib/workouts/load'
+import { parseSlot, plannedSession } from '@/lib/workouts/session'
 
+/** Starts a planned session, or carries on if it was already started. */
 export async function POST(request: Request) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  return handle(request, async (db, userId, body) => {
+    const slot = parseSlot(body.week, body.position)
+    const loaded = await loadProgram(db)
+    const session = slot && loaded && plannedSession(loaded.program.plan, slot)
+    if (!session) return problem('That session isn’t in your plan.', 404)
 
-  const { routine_id, routine_name } = await request.json()
-
-  const { data, error } = await supabase
-    .from('workout_sessions')
-    .insert({ user_id: user.id, routine_id, routine_name })
-    .select()
-    .single()
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json(data, { status: 201 })
+    const { error } = await db.from('workout_sessions').upsert(
+      { user_id: userId, program_id: loaded.program.id, ...slot, routine_name: session.name },
+      { onConflict: 'user_id,program_id,week,position', ignoreDuplicates: true }
+    )
+    if (error) throw new Error(error.code)
+    return NextResponse.json({ ok: true })
+  })
 }

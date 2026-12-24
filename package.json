@@ -6,17 +6,20 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/*.test.ts\"",
+    "library:seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-library-sql.ts",
+    "library:import": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/import-repdb.ts",
+    "trainer:pack": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-trainer-pack.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",
     "@modelcontextprotocol/sdk": "^1.27.1",
     "@supabase/ssr": "^0.9.0",
     "@supabase/supabase-js": "^2.99.1",
-    "next": "16.4.4",
+    "next": "16.4.6",
     "react": "19.2.3",
-    "react-dom": "19.2.3",
-    "recharts": "^3.8.0"
+    "react-dom": "19.2.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -24,7 +27,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.4.4",
+    "eslint-config-next": "16.4.6",
     "prettier": "^3.8.1",
     "tailwindcss": "^4",
     "typescript": "^5"

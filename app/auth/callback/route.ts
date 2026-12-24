@@ -1,32 +1,18 @@
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
 import { NextResponse, type NextRequest } from 'next/server'
+import { readAuthLink } from '@/lib/auth-link'
+import { createClient } from '@/lib/supabase-server'
 
+/** Where people land after Google, or from a password reset email. */
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  const code = searchParams.get('code')
-
-  if (code) {
-    const cookieStore = await cookies()
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return cookieStore.getAll()
-          },
-          setAll(cookiesToSet) {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          },
-        },
-      }
-    )
-
-    await supabase.auth.exchangeCodeForSession(code)
+  const { proof, success, failure } = readAuthLink(request.nextUrl.searchParams)
+  let ok = false
+  if (proof) {
+    const { auth } = await createClient()
+    const { error } =
+      proof.kind === 'token'
+        ? await auth.verifyOtp({ token_hash: proof.hash, type: proof.type })
+        : await auth.exchangeCodeForSession(proof.code)
+    ok = !error
   }
-
-  return NextResponse.redirect(new URL('/', request.url))
+  return NextResponse.redirect(new URL(ok ? success : failure, request.url))
 }

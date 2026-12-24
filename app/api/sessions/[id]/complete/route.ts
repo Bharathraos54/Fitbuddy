@@ -1,21 +1,14 @@
-import { createClient } from '@/lib/supabase-server'
 import { NextResponse } from 'next/server'
+import { handle, NOT_OPEN, problem } from '@/lib/workouts/api'
+import { loadOpenWorkout, loadSets } from '@/lib/workouts/load'
 
-export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  const { id: sessionId } = await params
-
-  const { data, error } = await supabase
-    .from('workout_sessions')
-    .update({ completed_at: new Date().toISOString() })
-    .eq('id', sessionId)
-    .eq('user_id', user.id)
-    .select()
-    .single()
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json(data)
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  return handle(request, async db => {
+    if (!(await loadOpenWorkout(db, id))) return problem(NOT_OPEN, 409)
+    if ((await loadSets(db, id)).length === 0) return problem('Log at least one set before you finish.', 400)
+    const { error } = await db.from('workout_sessions').update({ completed_at: new Date().toISOString() }).eq('id', id)
+    if (error) throw new Error(error.code)
+    return NextResponse.json({ ok: true })
+  })
 }

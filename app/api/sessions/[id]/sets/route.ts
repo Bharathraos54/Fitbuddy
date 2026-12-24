@@ -1,32 +1,49 @@
-import { createClient } from '@/lib/supabase-server'
 import { NextResponse } from 'next/server'
+import { getExercise } from '@/lib/exercises/library'
+import { handle, NOT_OPEN, problem } from '@/lib/workouts/api'
+import { loadOpenWorkout } from '@/lib/workouts/load'
+import { parseSet } from '@/lib/workouts/session'
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+type Params = { params: Promise<{ id: string }> }
 
-  const { id: sessionId } = await params
-  const { exercise_name, set_number, reps, weight_kg } = await request.json()
+export async function POST(request: Request, { params }: Params) {
+  const { id } = await params
+  return handle(request, async (db, _userId, body) => {
+    const open = await loadOpenWorkout(db, id)
+    if (!open) return problem(NOT_OPEN, 409)
+    const set = parseSet(body, open.items)
+    if (!set) return problem('That set doesn’t match your session.', 400)
 
-  const { data, error } = await supabase
-    .from('session_sets')
-    .insert({ session_id: sessionId, exercise_name, set_number, reps, weight_kg })
-    .select()
-    .single()
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json(data, { status: 201 })
+    const { name, measure } = getExercise(set.exerciseId)!
+    const { error } = await db.from('session_sets').upsert(
+      {
+        session_id: id,
+        exercise_id: set.exerciseId,
+        exercise_name: name,
+        measure,
+        set_number: set.setNumber,
+        reps: set.amount,
+        weight_kg: set.weightKg,
+      },
+      { onConflict: 'session_id,exercise_id,set_number' }
+    )
+    if (error) throw new Error(error.code)
+    return NextResponse.json({ ok: true })
+  })
 }
 
-export async function DELETE(request: Request) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  const { setId } = await request.json()
-  const { error } = await supabase.from('session_sets').delete().eq('id', setId)
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json({ success: true })
+export async function DELETE(request: Request, { params }: Params) {
+  const { id } = await params
+  return handle(request, async (db, _userId, body) => {
+    if (typeof body.exerciseId !== 'string' || !Number.isInteger(body.setNumber)) return problem('Which set?', 400)
+    if (!(await loadOpenWorkout(db, id))) return problem(NOT_OPEN, 409)
+    const { error } = await db
+      .from('session_sets')
+      .delete()
+      .eq('session_id', id)
+      .eq('exercise_id', body.exerciseId)
+      .eq('set_number', body.setNumber as number)
+    if (error) throw new Error(error.code)
+    return NextResponse.json({ ok: true })
+  })
 }

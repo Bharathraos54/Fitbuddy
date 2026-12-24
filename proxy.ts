@@ -27,10 +27,13 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl
 
-  // Redirect unauthenticated users to /login
-  if (!user && !pathname.startsWith('/login') && !pathname.startsWith('/auth')) {
+  // Signed-out visitors can build a plan before they make an account
+  const isPublic = ['/login', '/forgot-password', '/auth', '/onboarding', '/privacy', '/api/generate-plan'].some(
+    path => pathname === path || pathname.startsWith(`${path}/`)
+  )
+  if (!user && !isPublic) {
     const url = request.nextUrl.clone()
-    url.pathname = '/login'
+    url.pathname = pathname === '/' ? '/onboarding' : '/login'
     return NextResponse.redirect(url)
   }
 
@@ -41,8 +44,12 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  // Check onboarding — skip for /onboarding, /auth, and /api routes
-  if (user && !pathname.startsWith('/onboarding') && !pathname.startsWith('/auth') && !pathname.startsWith('/api')) {
+  // Without a plan, everything else leads to onboarding. These still work: people must be able
+  // to set a new password, read about privacy and delete their account.
+  const worksWithoutPlan = ['/onboarding', '/auth', '/api', '/account', '/privacy', '/forgot-password', '/reset-password'].some(
+    path => pathname === path || pathname.startsWith(`${path}/`)
+  )
+  if (user && !worksWithoutPlan) {
     const { data: profile } = await supabase
       .from('user_profiles')
       .select('onboarding_completed')
@@ -60,5 +67,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  // Phones fetch the manifest and icons without signing in.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons/).*)'],
 }

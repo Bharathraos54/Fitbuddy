@@ -1,7 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Screens from the first version. Their code stays, but nobody should land on them.
+  async redirects() {
+    return [
+      { source: "/diet", destination: "/plan", permanent: false },
+      { source: "/goals", destination: "/progress", permanent: false },
+      { source: "/workouts/:path*", destination: "/plan", permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

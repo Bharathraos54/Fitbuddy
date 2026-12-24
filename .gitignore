@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# RepDB text and drawings: the licence bans republishing and this repo is public
+/private/
