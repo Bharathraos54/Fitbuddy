@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import DeleteAccount from '@/components/account/DeleteAccount'
 import Screen, { HEADING } from '@/components/Screen'
 import SignOutButton from '@/components/SignOutButton'
 import { createClient } from '@/lib/supabase-server'
@@ -36,7 +35,8 @@ export default async function AccountPage() {
           </p>
           <p className="text-muted">FitBuddy gives general fitness guidance, not medical advice.</p>
         </section>
-        <DeleteAccount />
+        {/* DeleteAccount goes here once migration 006 has run. Until then we delete accounts by hand. */}
+        <p className="text-sm text-muted">Want your account deleted? Ask the person who invited you, and we’ll remove everything in it.</p>
       </main>
     </Screen>
   )

@@ -20,7 +20,7 @@ gym-diet-tracker/
 │   ├── page.tsx          # Redirects to the plan (home for now)
 │   ├── plan/             # Home: this week and the next session
 │   ├── workout/[week]/[position]/  # Guided workout: guide, set logging, swaps
-│   ├── account/          # Sign out, install steps, delete account (migration 006)
+│   ├── account/          # Sign out, install steps. Delete button is built but hidden (needs migration 006)
 │   ├── auth/callback/    # Where emailed links land; reset-password/ comes next
 │   ├── privacy/          # Keep this true when data use changes
 │   ├── progress/         # Dashboard: weekly goal, 4-week goal, weights

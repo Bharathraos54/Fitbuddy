@@ -26,7 +26,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
     points: [
       'To build a plan that suits you, suggest weights and show your progress.',
       'We also count things like how many people finish their first workout, to see whether FitBuddy helps.',
-      'We only use your health answers if you agree. To withdraw that later, delete your account.',
+      'We only use your health answers if you agree. To withdraw that later, ask us to delete your account.',
     ],
   },
   {
@@ -40,8 +40,8 @@ const SECTIONS: { title: string; points: string[] }[] = [
   {
     title: 'Your choices',
     points: [
-      'You can delete your account at any time from the Account page. It removes everything above straight away. Our providers’ backups and logs may hold copies for a short time.',
-      'You can also ask us for a copy of your information, or to correct it. During testing, contact the person who invited you.',
+      'You can ask us to delete your account at any time. That removes everything above. Our providers’ backups and logs may hold copies for a short time.',
+      'You can also ask for a copy of your information, or to correct it. For any of these, contact the person who invited you.',
       'In the UK, you can complain to the Information Commissioner’s Office at ico.org.uk.',
     ],
   },
