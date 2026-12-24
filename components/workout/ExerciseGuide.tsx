@@ -32,6 +32,19 @@ export function Drawings({ exercise, drawing }: { exercise: Exercise; drawing?: 
   )
 }
 
+/** Keeps the instructions one tap away for someone who has done this exercise before. */
+export function Folded({ children }: { children: React.ReactNode }) {
+  return (
+    <details className="group">
+      <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between rounded-2xl border border-line bg-white px-4 font-semibold [&::-webkit-details-marker]:hidden">
+        Instructions and video
+        <span aria-hidden className="text-muted transition-transform group-open:rotate-180">▾</span>
+      </summary>
+      <div className="mt-5 space-y-5">{children}</div>
+    </details>
+  )
+}
+
 export function Cues({ exercise }: { exercise: Exercise }) {
   return (
     <section>

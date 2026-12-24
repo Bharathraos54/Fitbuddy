@@ -4,7 +4,7 @@ import { EXERCISES, getExercise } from '../lib/exercises/library.ts'
 import { buildPlan, prescribe } from '../lib/plans/engine.ts'
 import { weeklyGoal } from '../lib/workouts/progress.ts'
 import type { Workout } from '../lib/workouts/session.ts'
-import { FEELS, joinPast, nextStep, pastByExercise, type Feel, type Past } from '../lib/workouts/progression.ts'
+import { FEELS, joinPast, knowsIt, nextStep, pastByExercise, type Feel, type Past } from '../lib/workouts/progression.ts'
 
 const now = '2026-12-23T10:00:00Z'
 const press = getExercise('leg-press')!
@@ -157,4 +157,11 @@ test('goals met and missed are counted per week, including across a clock change
   assert.deepEqual([p.goalsMet, p.thisWeek.toGo, p.thisWeek.daysLeft, p.overtime], [2, 0, 1, false])
   const later = weeklyGoal([day(4)], 3, new Date(2026, 3, 2))!
   assert.deepEqual([later.overtime, later.thisWeek.done, later.weeks.every(w => w.state === 'past')], [true, 0, true])
+})
+
+test('instructions fold away from the third time someone does an exercise', () => {
+  const once = { at: '2026-12-01T10:00:00Z', sets: [], setsPlanned: 2 }
+  assert.equal(knowsIt([]), false)
+  assert.equal(knowsIt([once]), false)
+  assert.equal(knowsIt([once, once]), true)
 })

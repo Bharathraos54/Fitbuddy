@@ -104,6 +104,10 @@ export function nextStep(e: Exercise, item: PlannedExercise, past: Past[], { may
   return hold(`${because} That’s the top for this one, so keep it there.`)
 }
 
+/** From the third time, people know the movement, so its instructions start folded away. */
+export const FOLD_AFTER = 2
+export const knowsIt = (past: Past[]) => past.length >= FOLD_AFTER
+
 export type SavedSet = LoggedSet & { session_id: string }
 
 /** Finished sessions by exercise, newest first. */

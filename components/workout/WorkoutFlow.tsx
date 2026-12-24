@@ -8,9 +8,9 @@ import { getExercise } from '@/lib/exercises/library'
 import type { Exercise } from '@/lib/exercises/types'
 import { STOP_MESSAGE } from '@/lib/safety/screening'
 import { dose, inEachHand } from '@/lib/workouts/dose'
-import { feelOf, nextStep, type Feel, type NextStep, type Past } from '@/lib/workouts/progression'
+import { feelOf, knowsIt, nextStep, type Feel, type NextStep, type Past } from '@/lib/workouts/progression'
 import type { LoggedSet, Slot, SwapOption, WorkoutItem } from '@/lib/workouts/session'
-import { Cues, Drawings, MoreHelp, Video, type Drawing } from './ExerciseGuide'
+import { Cues, Drawings, Folded, MoreHelp, Video, type Drawing } from './ExerciseGuide'
 import FeelPicker from './Feel'
 import SetLogger, { describeSet } from './SetLogger'
 
@@ -120,6 +120,19 @@ export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, co
     const exercise = getExercise(entry.item.exerciseId)!
     const logged = setsFor(entry)
     const nextIndex = items.findIndex((i, n) => n !== index && !isDone(i))
+    const known = knowsIt(pastFor(entry))
+    const picturesAndCues = (
+      <>
+        <Drawings exercise={exercise} drawing={drawings[exercise.id]} />
+        <Cues exercise={exercise} />
+      </>
+    )
+    const moreHelp = (
+      <>
+        <Video exercise={exercise} />
+        <MoreHelp exercise={exercise} />
+      </>
+    )
     return (
       <>
         <header className="flex items-center justify-between pt-4 pb-3">
@@ -132,8 +145,12 @@ export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, co
             <p className="mt-1">{doseFor(entry)}</p>
             <p className="text-sm text-muted">{exercise.equipment}</p>
           </div>
-          <Drawings exercise={exercise} drawing={drawings[exercise.id]} />
-          <Cues exercise={exercise} />
+          {known ? (
+            <Folded>
+              {picturesAndCues}
+              {moreHelp}
+            </Folded>
+          ) : picturesAndCues}
           {alert}
           {workoutId && !completed && (
             <>
@@ -161,8 +178,7 @@ export default function WorkoutFlow({ slot, name, minutes, atHome, workoutId, co
               )}
             </>
           )}
-          <Video exercise={exercise} />
-          <MoreHelp exercise={exercise} />
+          {!known && moreHelp}
           <p className="text-sm text-muted">{STOP_MESSAGE}</p>
         </main>
       </>
