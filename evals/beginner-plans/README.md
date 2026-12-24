@@ -57,3 +57,5 @@ All three weak spots are fixed. Side effects: home sessions grew from 45 to 50 m
 | heavier-gym | AI | "feels safe with less intense" than the other plan |
 
 One each, so no winner. We read "5 sets" as 5 exercises. Both reasons favour the simpler, gentler plan. The AI's reasons were hidden, because standard plans have none.
+
+**What we changed after this:** every beginner gets at most 5 exercises, the AI can't give a reverse lunge at home below our strongest level, and the standard plan for a higher weight copies the gentler parts of the AI's version. Not yet run with the real AI.

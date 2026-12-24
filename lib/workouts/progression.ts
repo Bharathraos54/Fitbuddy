@@ -1,7 +1,7 @@
 import type { Exercise } from '../exercises/types.ts'
-import { prescribe, type PlanType } from '../plans/engine.ts'
-import type { PlannedExercise } from '../safety/plan-rules.ts'
-import type { LoggedSet, Workout } from './session.ts'
+import type { PlanType } from '../plans/engine.ts'
+import type { Plan, PlannedExercise } from '../safety/plan-rules.ts'
+import { askedFor, type LoggedSet, type Workout } from './session.ts'
 
 // When to add weight, and why. Rules, not AI. A suggestion is never saved into the plan:
 // it is worked out from what the person logged, and they can always choose another weight.
@@ -91,7 +91,7 @@ export function nextStep(e: Exercise, item: PlannedExercise, past: Past[], { may
 export type SavedSet = LoggedSet & { session_id: string }
 
 /** Finished sessions by exercise, newest first. */
-export function pastByExercise(workouts: Workout[], sets: SavedSet[], type: PlanType, gentle: boolean, find: (id: string) => Exercise | undefined): Record<string, Past[]> {
+export function pastByExercise(workouts: Workout[], sets: SavedSet[], plan: Plan, type: PlanType, gentle: boolean, find: (id: string) => Exercise | undefined): Record<string, Past[]> {
   const past: Record<string, Past[]> = {}
   const finished = workouts
     .filter((w): w is Workout & { completed_at: string } => w.completed_at !== null)
@@ -104,7 +104,7 @@ export function pastByExercise(workouts: Workout[], sets: SavedSet[], type: Plan
       ;(past[id] ??= []).push({
         at: w.completed_at,
         sets: mine.filter(s => s.exercise_id === id),
-        setsPlanned: prescribe(e, type, gentle, w.week - 1).sets,
+        setsPlanned: askedFor(plan, w, e, type, gentle).sets,
       })
     }
   }

@@ -86,6 +86,21 @@ const HINGE: Slot = {
   prefer: ['dumbbell-romanian-deadlift', 'glute-bridge', 'bodyweight-good-morning'],
 }
 
+/** For heavier people, a seated machine trains the back of the thighs without bending over with weights. */
+const SUPPORTED_HIPS_A: Slot = {
+  key: 'hips',
+  patterns: ['hinge', 'leg_isolation'],
+  prefer: ['seated-leg-curl', ...HINGE.prefer],
+}
+const HIPS_B: Slot = {
+  key: 'hips',
+  patterns: ['hinge', 'leg_isolation'],
+  prefer: ['seated-leg-curl', 'glute-bridge', 'dumbbell-romanian-deadlift', 'calf-raise'],
+}
+/** Not the leg curl again: Strength A has it. */
+const SUPPORTED_HIPS_B: Slot = { ...HIPS_B, prefer: ['glute-bridge', 'seated-leg-curl', 'dumbbell-romanian-deadlift', 'calf-raise'] }
+const SUPPORTED_SLOTS = new Map([[HINGE, SUPPORTED_HIPS_A], [HIPS_B, SUPPORTED_HIPS_B]])
+
 const STRENGTH_SLOTS = {
   fullA: [
     SQUAT,
@@ -98,11 +113,7 @@ const STRENGTH_SLOTS = {
     LEGS_B,
     OVERHEAD,
     PULL_B,
-    {
-      key: 'hips',
-      patterns: ['hinge', 'leg_isolation'],
-      prefer: ['seated-leg-curl', 'glute-bridge', 'dumbbell-romanian-deadlift', 'calf-raise'],
-    },
+    HIPS_B,
     { key: 'core', patterns: ['core'], prefer: ['plank', 'bird-dog', 'incline-plank', 'dead-bug', 'pallof-press'] },
   ],
   shortA: [SQUAT, PUSH, PULL],
@@ -178,15 +189,15 @@ export function schedule(type: PlanType, days: number): ('S' | 'C')[] {
   return [...((type === 'cardio' ? mixed : strengthFirst)[days] ?? '')] as ('S' | 'C')[]
 }
 
-export function prescribe(e: Exercise, type: PlanType, gentle: boolean, week: number): PlannedExercise {
+export function prescribe(e: Exercise, type: PlanType, gentle: boolean, week: number, supported = false): PlannedExercise {
   if (e.measure === 'minutes') {
     const target = type === 'short' ? { min: 5, max: 10 } : { min: 10, max: 15 }
     return { exerciseId: e.id, sets: 1, target, startKg: 0 }
   }
   return {
     exerciseId: e.id,
-    // One set fewer in week 1, while everything is new.
-    sets: gentle || week === 0 ? LIGHT_WEEK_SETS : LIMITS.sets.max,
+    // One set fewer in week 1, while everything is new. Heavier people keep the lighter core work.
+    sets: gentle || week === 0 || (supported && e.pattern === 'core') ? LIGHT_WEEK_SETS : LIMITS.sets.max,
     target: { ...e.target },
     startKg: e.load.kind === 'weight' ? e.load.startKg : 0,
   }
@@ -214,12 +225,13 @@ export function buildPlan(type: PlanType, ctx: PlanContext, supported = false): 
   const { gentle } = ctx.restrictions
   const allowed = allowedExercises(ctx)
   const strength = (letter: 'A' | 'B') => {
-    const slots = STRENGTH_SLOTS[`${type === 'short' ? 'short' : 'full'}${letter}` as StrengthKey]
+    const usual: Slot[] = STRENGTH_SLOTS[`${type === 'short' ? 'short' : 'full'}${letter}` as StrengthKey]
+    const slots = supported ? usual.map(slot => SUPPORTED_SLOTS.get(slot) ?? slot) : usual
     return templateFill(slots, allowed, gentle ? Math.min(slots.length, LIMITS.exercises.gentleMax) : slots.length, supported)
   }
   const chosen = { A: strength('A'), B: strength('B'), C: templateFill(CARDIO_SLOTS, allowed, 3, supported) }
 
-  const plan = repeatSessions(type, ctx.daysPerWeek, (key, week) => chosen[key].map(e => prescribe(e, type, gentle, week)))
+  const plan = repeatSessions(type, ctx.daysPerWeek, (key, week) => chosen[key].map(e => prescribe(e, type, gentle, week, supported)))
   const checked = checkPlan(plan, ctx, EXERCISES)
   return checked.ok ? checked.plan : null
 }

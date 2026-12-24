@@ -44,6 +44,21 @@ export function nextSlot(plan: Plan, workouts: Workout[]): Slot | null {
   return null
 }
 
+/** A swap keeps the number of sets it replaces, unless one of the two is counted in minutes. */
+export function swappedItem(planned: PlannedExercise, swapped: Exercise, type: PlanType, gentle: boolean, week: number): PlannedExercise {
+  const usual = prescribe(swapped, type, gentle, week - 1)
+  const minutes = [getExercise(planned.exerciseId)?.measure, swapped.measure].includes('minutes')
+  return minutes ? usual : { ...usual, sets: planned.sets }
+}
+
+/** What the plan asked for in a workout, swaps included. */
+export function askedFor(plan: Plan, w: Workout, e: Exercise, type: PlanType, gentle: boolean): PlannedExercise {
+  const exercises = plannedSession(plan, w)?.exercises ?? []
+  const swappedIn = exercises.find(x => w.swaps[x.exerciseId] === e.id)
+  if (swappedIn) return swappedItem(swappedIn, e, type, gentle, w.week)
+  return exercises.find(x => x.exerciseId === e.id) ?? prescribe(e, type, gentle, w.week - 1)
+}
+
 /**
  * The session with its swaps applied, and the swaps on offer for each exercise.
  * Without a context (we could not read the person's limits) nothing can be swapped.
@@ -61,7 +76,7 @@ export function workoutItems(
     const swapped = getExercise(swaps[planned.exerciseId] ?? '')
     if (!ctx || !swapped || used.has(swapped.id) || !isAllowed(swapped, ctx)) return planned
     used.add(swapped.id)
-    return prescribe(swapped, type, ctx.restrictions.gentle, slot.week - 1)
+    return swappedItem(planned, swapped, type, ctx.restrictions.gentle, slot.week)
   })
 
   return session.exercises.map((planned, i) => {

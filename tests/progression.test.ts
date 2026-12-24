@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { EXERCISES, getExercise } from '../lib/exercises/library.ts'
-import { prescribe } from '../lib/plans/engine.ts'
+import { buildPlan, prescribe } from '../lib/plans/engine.ts'
 import { weeklyGoal } from '../lib/workouts/progress.ts'
+import type { Workout } from '../lib/workouts/session.ts'
 import { FEELS, nextStep, pastByExercise, type Feel, type Past } from '../lib/workouts/progression.ts'
 
 const now = '2026-12-23T10:00:00Z'
@@ -83,12 +84,29 @@ test('exercises without a weight point to a harder version, less help, or stay',
   assert.match(at('assisted-pull-up').why!, /less help/)
 })
 
+const standard = (supported: boolean) =>
+  buildPlan('full', { place: 'large_gym', level: 2, daysPerWeek: 3, restrictions: { gentle: false, avoidStress: [], avoidLyingFlat: false, avoidStaticHolds: false } }, supported)!
+
+test('an exercise planned for 2 sets moves up after 2, swapped or not', () => {
+  const plan = standard(true)
+  // Week 2, session 2 is Strength A.
+  assert.equal(plan.weeks[1].sessions[1].exercises.find(x => x.exerciseId === 'dead-bug')?.sets, 2)
+  for (const [id, swaps] of [['dead-bug', {}], ['pallof-press', { 'dead-bug': 'pallof-press' }]] as [string, Workout['swaps']][]) {
+    const w: Workout = { id: 'a', week: 2, position: 2, completed_at: '2026-12-21T10:00:00Z', swaps }
+    const e = getExercise(id)!
+    const sets = [1, 2].map(n => ({ session_id: 'a', exercise_id: id, set_number: n, reps: e.target.max, weight_kg: 5, feel: 'easy' as const }))
+    const got = pastByExercise([w], sets, plan, 'full', false, getExercise)
+    assert.equal(got[id][0].setsPlanned, 2)
+    assert.match(nextStep(e, { ...prescribe(e, 'full', false, 1), sets: 2 }, got[id], { ...may, harder: 'Plank' }).kind, /up/)
+  }
+})
+
 test('history is per exercise, newest first, finished sessions only, with that week’s number of sets', () => {
   const w = (id: string, week: number, completed_at: string | null) => ({ id, week, position: 1, completed_at, swaps: {} })
   const s = (session_id: string, set_number: number) => ({ session_id, exercise_id: 'leg-press', set_number, reps: 10, weight_kg: 20 })
   const got = pastByExercise(
     [w('a', 1, '2026-12-01T10:00:00Z'), w('b', 2, '2026-12-08T10:00:00Z'), w('c', 2, null)],
-    [s('a', 2), s('a', 1), s('b', 1), s('c', 1)], 'full', false, getExercise
+    [s('a', 2), s('a', 1), s('b', 1), s('c', 1)], standard(false), 'full', false, getExercise
   )
   assert.deepEqual(got['leg-press'].map(p => [p.at.slice(8, 10), p.setsPlanned, p.sets.map(x => x.set_number)]), [['08', 3, [1]], ['01', 2, [1, 2]]])
 })

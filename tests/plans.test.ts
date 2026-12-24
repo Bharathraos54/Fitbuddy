@@ -146,6 +146,20 @@ test('every exercise has a reason that is true of it', () => {
   for (const e of EXERCISES) assert.ok(REASON_KEYS.some(k => REASONS[k].fits(e)), e.id)
 })
 
+test('heavier people get a gentler standard plan', () => {
+  for (const level of LEVELS) for (const type of PLAN_TYPES) {
+    const sessions = buildPlan(type, context({ level }), true)!.weeks[1].sessions.concat(buildPlan(type, context({ level }), true)!.weeks[2].sessions)
+    const items = sessions.flatMap(s => s.exercises)
+    assert.ok(items.some(x => x.exerciseId === 'seated-leg-curl'))
+    assert.ok(!items.some(x => x.exerciseId === 'dumbbell-romanian-deadlift'))
+    for (const x of items) if (getExercise(x.exerciseId)!.pattern === 'core') assert.equal(x.sets, 2)
+  }
+  // Everyone else keeps the usual plan.
+  const usual = buildPlan('full', context())!.weeks[1].sessions.flatMap(s => s.exercises)
+  assert.ok(usual.some(x => x.exerciseId === 'dumbbell-romanian-deadlift'))
+  assert.ok(usual.every(x => x.sets === 3))
+})
+
 // ─── AI plans ────────────────────────────────────────────────
 
 const input = (over: Partial<PlanInput> = {}): PlanInput => ({
@@ -215,7 +229,11 @@ test('unsafe or unbalanced AI answers are caught, and the problem is named', () 
   caught(a => { a.strengthA[0].sets = 2 }, /Leg press needs 3 sets/, input({ level: 1 }))
   caught(a => {
     a.strengthA.splice(4, 0, { exerciseId: 'biceps-curl', sets: 2, min: 8, max: 12, reason: 'smaller_muscles' })
-  }, /at most 5 exercises/, input({ level: 1 }))
+  }, /at most 5 exercises/, input({ level: 3 }))
+  // At home, balance is harder without help. Strong beginners can have it.
+  const home = { place: 'home_dumbbells' } as const
+  caught(swap('step-up', 'reverse-lunge'), /Reverse lunge needs a lot of balance/, input(home))
+  assert.deepEqual(problemsWith(swap('step-up', 'reverse-lunge'), input({ ...home, level: 3 })), [])
   caught(a => { a.cardio[0].min = 5 }, /at least 20 minutes of cardio/, input({ goal: 'fat', type: 'cardio' }))
   assert.equal(readPlan('not json', input()).ok, false)
   assert.equal(readPlan('null', input()).ok, false)

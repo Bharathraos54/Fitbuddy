@@ -81,7 +81,7 @@ export async function loadPast(db: Db, program: Program, workouts: Workout[], ct
       .order('set_number')
       .returns<SavedSet[]>()
   )
-  return pastByExercise(workouts, sets ?? [], program.plan_type, ctx?.restrictions.gentle ?? false, getExercise)
+  return pastByExercise(workouts, sets ?? [], program.plan, program.plan_type, ctx?.restrictions.gentle ?? false, getExercise)
 }
 
 /** An unfinished workout from the current plan, ready to change. Null if it isn't one. */

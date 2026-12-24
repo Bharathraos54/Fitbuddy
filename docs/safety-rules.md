@@ -46,7 +46,7 @@ Age is required. Height and weight are optional. They are saved in the profile, 
 |---|---|
 | Under 18 | No plan |
 | 65 or over | First-timer exercises only, plus advice to see a GP first if they have not exercised for some time |
-| BMI 27.5 or more | Exercises that support the body come first (machines, seated, floor). Step-ups, planks, push-ups and treadmill walking come last |
+| BMI 27.5 or more | Exercises that support the body come first (machines, seated, floor). Step-ups, planks, push-ups and treadmill walking come last. Our standard plans use a seated leg curl instead of a dumbbell Romanian deadlift where there is one, and 2 sets of core instead of 3 |
 | BMI under 18.5 | No fat-loss plan. Strength instead, plus advice on when to see a GP |
 
 - 27.5 is the NHS obesity threshold for Asian, Black and Middle Eastern backgrounds (30 for most others). We use it for everyone because it only makes plans easier, and we don't ask about ethnicity.
@@ -66,7 +66,8 @@ An AI plan must pass the checks in section 2, plus these (`lib/plans/quality.ts`
 - Bigger exercises first, then smaller ones, then core.
 - 20 to 50 minutes a visit, or 20 to 35 for the short plan.
 - Weekly sets: at most 21 for legs, 12 each for push and pull, 15 for core, 9 for arms. No limit is below what our standard plans already reach.
-- First-timers: at most 5 exercises, with 3 sets of every main exercise from week 2.
+- At most 5 exercises a session for every beginner. First-timers also get 3 sets of every main exercise from week 2.
+- No reverse lunge at home unless the person is strong for a beginner, when an easier leg exercise is available.
 - A cardio visit has at least 20 minutes of cardio in total, when there are two or more ways to do it.
 - Each reason is true of its exercise. For example, "the machine guides the movement" is only allowed for guided machines.
 
