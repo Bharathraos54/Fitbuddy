@@ -3,9 +3,8 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import AuthForm, { type AuthMode } from '@/components/AuthForm'
+import GoogleSignIn from '@/components/GoogleSignIn'
 import Screen, { HEADING, PRIMARY_BUTTON, TEXT_BUTTON } from '@/components/Screen'
-import { createClient } from '@/lib/supabase'
 import { ABILITY_BANDS, DAYS, type Ability, type Band, type Days, type Experience, type Goal, type Sex } from '@/lib/plans/answers'
 import { ADULT_AGE } from '@/lib/plans/body'
 import type { Draft, DraftResult } from '@/lib/plans/draft'
@@ -50,11 +49,8 @@ const PLACE_OPTIONS: { id: Place; label: string; detail: string }[] = [
   { id: 'home_dumbbells', label: 'Home', detail: 'A pair of adjustable dumbbells' },
 ]
 
-export default function OnboardingFlow(props: { signedIn: boolean; hasPlan: boolean }) {
+export default function OnboardingFlow({ signedIn, hasPlan }: { signedIn: boolean; hasPlan: boolean }) {
   const router = useRouter()
-  const [signedIn, setSignedIn] = useState(props.signedIn)
-  const [hasPlan, setHasPlan] = useState(props.hasPlan)
-  const [authMode, setAuthMode] = useState<AuthMode>('signUp')
   const [step, setStep] = useState<Step>('welcome')
   const [goal, setGoal] = useState<Goal>()
   const [experience, setExperience] = useState<Experience>()
@@ -82,7 +78,7 @@ export default function OnboardingFlow(props: { signedIn: boolean; hasPlan: bool
     title.current?.focus({ preventScroll: true })
   }, [step])
 
-  // Back from signing in or confirming an email: carry on with the unsaved plan.
+  // Back from signing in: carry on with the unsaved plan.
   useEffect(() => {
     const stored = readDraft()
     if (!stored) return
@@ -144,18 +140,6 @@ export default function OnboardingFlow(props: { signedIn: boolean; hasPlan: bool
       setError('We could not save your plan. Check your connection and try again.')
     }
     setBusy(false)
-  }
-
-  // Back to the plan first, so if saving fails they can retry without signing up twice.
-  async function authDone(mode: AuthMode) {
-    if (mode === 'signIn') {
-      // They may already have a plan, so show the "this replaces it" note and let them decide.
-      const { data, error } = await createClient().from('programs').select('id').eq('is_active', true).maybeSingle()
-      setHasPlan(!!data || !!error)
-    }
-    setSignedIn(true)
-    go('plan')
-    if (mode === 'signUp') await save()
   }
 
   function startAgain() {
@@ -291,12 +275,9 @@ export default function OnboardingFlow(props: { signedIn: boolean; hasPlan: bool
         {step === 'plan' && draft && <PlanStep draft={draft} type={type} onChoose={choose} />}
         {step === 'signup' && (
           <>
-            <p className="text-muted">
-              {authMode === 'signUp'
-                ? 'Make a free account so your plan is there when you get to the gym.'
-                : 'Sign in, then you can start this plan.'}
-            </p>
-            <AuthForm mode={authMode} onModeChange={setAuthMode} onDone={authDone} />
+            <p className="text-muted">Sign in with Google so your plan is there when you get to the gym. It’s free, with no new password.</p>
+            <GoogleSignIn />
+            <Link href="/login" className={`${TEXT_BUTTON} flex items-center justify-center`}>I have an email and password</Link>
           </>
         )}
       </main>

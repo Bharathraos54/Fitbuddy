@@ -106,7 +106,7 @@ Everything that doesn't serve that job is out.
 2. **M2: Onboarding v2 and plan generation.** Guardrails, validation, fallback.
 3. **M3: Weekly plan view, exercise guide and guided workout.** Includes swaps and set logging, moved up from M4 so "Start" never led to the old screens.
 4. **M4: "How did that feel?", progression and progress dashboard.**
-5. **M5: Polish and launch to testers.** Check users can only see their own data, tests for the safety and progression rules, clear error states, PWA install, analytics events (onboarding done, session done, W1/W4), preview deploy. Also delete account, password reset and a privacy page. What is left is in the [launch checklist](launch-checklist.md). Analytics come from a database query, not a tracking tool.
+5. **M5: Polish and launch to testers.** Check users can only see their own data, tests for the safety and progression rules, clear error states, PWA install, analytics events (onboarding done, session done, W1/W4), preview deploy. Also Google sign-in (instead of email sign-up), password reset and a privacy page. Delete account is built but hidden. What is left is in the [launch checklist](launch-checklist.md). Analytics come from a database query, not a tracking tool.
 6. **M6: Voice experiment** (P1).
 
 Each milestone ships as its own PR and Vercel preview.

@@ -9,7 +9,7 @@ rule-based 4-week starter plan (onboarding → `/api/generate-plan`; AI picks ar
 - **Framework:** Next.js (App Router) with TypeScript
 - **Styling:** Tailwind CSS
 - **Database:** Supabase (PostgreSQL)
-- **Auth:** Supabase Auth
+- **Auth:** Supabase Auth. Google for everyone; email sign-in only for accounts made before that, with no email sign-up
 - **Food data:** Open Food Facts API (free, no key needed)
 - **Deployment:** Vercel (when ready)
 
@@ -21,7 +21,7 @@ gym-diet-tracker/
 │   ├── plan/             # Home: this week and the next session
 │   ├── workout/[week]/[position]/  # Guided workout: guide, set logging, swaps
 │   ├── account/          # Sign out, install steps. Delete button is built but hidden (needs migration 006)
-│   ├── auth/callback/    # Where emailed links land; reset-password/ comes next
+│   ├── auth/callback/    # Back from Google, or from an emailed link; reset-password/ comes next
 │   ├── privacy/          # Keep this true when data use changes
 │   ├── progress/         # Dashboard: weekly goal, 4-week goal, weights
 │   ├── diet/             # v1 screen, redirected to /plan in next.config.ts

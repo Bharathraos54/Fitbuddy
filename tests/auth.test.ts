@@ -33,3 +33,11 @@ test('sign-in problems are in plain words, and never the raw message', () => {
   assert.match(authMessage({ name: 'AuthRetryableFetchError', status: 0 }), /connection/)
   assert.equal(authMessage({ code: 'unknown_new_code', status: 500 }), 'Something went wrong. Please try again.')
 })
+
+test('coming back from Google keeps an unsaved plan, and cancelling leads to sign in', () => {
+  assert.equal(read('via=google&next=/onboarding&code=x').success, '/onboarding')
+  assert.equal(read('via=google&next=/&code=x').success, '/')
+  const cancelled = read('via=google&next=/onboarding&error=access_denied')
+  assert.equal(cancelled.proof, null)
+  assert.equal(cancelled.failure, '/login?problem=google')
+})

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { readAuthLink } from '@/lib/auth-link'
 import { createClient } from '@/lib/supabase-server'
 
-/** Where links in our emails land: confirming an account, or resetting a password. */
+/** Where people land after Google, or from a password reset email. */
 export async function GET(request: NextRequest) {
   const { proof, success, failure } = readAuthLink(request.nextUrl.searchParams)
   let ok = false

@@ -1,8 +1,8 @@
 import type { Draft } from './draft.ts'
 import type { PlanType } from './engine.ts'
 
-// Keeps an unsaved plan on this device while someone makes an account or confirms
-// their email. It never holds health answers, and is dropped after a day.
+// Keeps an unsaved plan on this device while someone signs in with
+// Google. It never holds health answers, and is dropped after a day.
 
 const KEY = 'fitbuddy-draft-v1'
 const MAX_AGE_MS = 24 * 60 * 60 * 1000

@@ -8,7 +8,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
   {
     title: 'What we keep',
     points: [
-      'Your email, so you can sign in. Your password is stored in a scrambled form that we can’t read.',
+      'Your name, email and a link to your profile picture, which Google gives us when you sign in. We never see your Google password. We only use the email, to know which account is yours.',
       'Your goal, schedule, age, starting level and, if you gave them, your height, weight and sex.',
       'Your plans, and the workouts and sets you log.',
       'What your plan must avoid for your health, such as “no knee exercises”, and when you agreed to that.',
@@ -33,6 +33,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
     title: 'Who else is involved',
     points: [
       'Supabase stores the data and Vercel runs the app, both on our behalf.',
+      'Google signs you in, so it knows you use FitBuddy. We don’t send it your plans, workouts or health answers.',
       'YouTube loads only when you tap to watch a video. Google then sees that you watched it.',
       'AI is switched off for now. If we turn it on, it will see your goal, schedule and a broad age group and size range. It will never see your health answers, sex, or exact age, height or weight.',
     ],
